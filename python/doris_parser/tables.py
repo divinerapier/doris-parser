@@ -189,7 +189,9 @@ class Tables:
                             nullable=bool(entry[4]),
                         )
                     )
-                rule.suffix_head_label = [lname(x) or "" for x in meta.get("suffix_head_label", [])]
+                rule.suffix_head_label = [
+                    lname(x) or "" for x in meta.get("suffix_head_label", [])
+                ]
             rules.append(rule)
         parser = ParserTables(
             rule_names=list(par["rule_names"]),

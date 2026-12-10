@@ -49,6 +49,69 @@ fn main() -> Result<(), doris_parser::ParseError> {
 All offsets are code point offsets. `tokenize` returns hidden tokens as well;
 the parser only consumes channel `0`.
 
+## High-level API (`doris_parser::sql`)
+
+`doris_parser::sql` is the ergonomic, sqlglot-style layer on top of the
+low-level runtime (`statement.rs`, `relations.rs` and `expression.rs` hold the
+statement model, split by concern and re-exported from `sql`):
+
+```rust
+use doris_parser::sql::{parse_one, Options};
+
+let statement = parse_one("select a from db.t where b > 1", &Options::default())?;
+assert_eq!(statement.category, "SELECT");
+assert_eq!(statement.tables[0].database.as_deref(), Some("db"));
+assert_eq!(statement.columns[0].name, "a");
+assert_eq!(statement.where_.as_deref(), Some("where b > 1"));
+# Ok::<(), doris_parser::ParseError>(())
+```
+
+`parse` returns every statement of a script, `parse_one` exactly one and
+`parse_expression` a standalone expression.  `Statement` exposes the kind,
+category, clause texts and flags, CTEs, hints, and the `tables` /
+`input_tables` / `output_tables` relations; `TableRef`, `ColumnRef`,
+`Expression` and the `node` field keep the rest of the tree reachable.
+
+### Hints
+
+Hints are a text-level feature: they are read with the lexer only, so they
+work on SQL that does not parse.  `hints` returns `Vec<Hint>`, and each `Hint`
+carries its `key=value` arguments as a `Vec<HintAssignment>`:
+
+```rust
+use doris_parser::sql::{hints, Options};
+
+let parsed = hints(
+    "select /*+ SET_VAR(a=1, b=2), leading(t1 t2) */ 1",
+    &Options::default(),
+);
+assert_eq!(parsed[0].name, "SET_VAR");
+let assignment = &parsed[0].assignments[0];
+assert_eq!(
+    (assignment.key.as_str(), assignment.value.as_deref()),
+    ("a", Some("1"))
+);
+// `leading(t1 t2)` has arguments but no `key=value` assignments.
+assert!(parsed[1].assignments.is_empty());
+```
+
+### Errors
+
+`ParseError` is the syntax error and `sql::RewriteError` the rewrite failure;
+both implement `doris_parser::DorisError`, so one function can cover either:
+
+```rust
+use doris_parser::{parse, DorisError};
+
+fn validate(sql: &str) -> Result<(), Box<dyn DorisError>> {
+    parse(sql).map_err(|error| Box::new(error) as Box<dyn DorisError>)?;
+    Ok(())
+}
+```
+
+Prefer `Result<_, RewriteError>` at rewrite call sites: it is the precise type,
+and `RewriteError::Parse` keeps the underlying `ParseError` as `source()`.
+
 ## Entry rules
 
 `Options::entry` is a `&'static str`:

@@ -2,6 +2,7 @@ package dorisparser
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -232,6 +233,35 @@ func TestSyntaxError(t *testing.T) {
 	}
 	if pe.Line != 1 || pe.Column != 11 || pe.Offset != 10 {
 		t.Errorf("position = %d:%d (offset %d), want 1:11 (offset 10)", pe.Line, pe.Column, pe.Offset)
+	}
+}
+
+// TestDorisErrorIdentity pins the marker interface: a *ParseError and every
+// wrapper of it are Doris errors, while unrelated errors are not.
+func TestDorisErrorIdentity(t *testing.T) {
+	_, err := Parse("select from")
+	if err == nil {
+		t.Fatal("Parse succeeded, want a syntax error")
+	}
+	var parseErr *ParseError
+	if !errors.As(err, &parseErr) {
+		t.Fatalf("error is %T, want *ParseError", err)
+	}
+	var marker DorisError
+	if !errors.As(err, &marker) {
+		t.Errorf("parse failure %T does not implement DorisError", err)
+	}
+	if !IsDorisError(err) {
+		t.Error("IsDorisError(parse failure) = false, want true")
+	}
+	if !IsDorisError(fmt.Errorf("wrapped: %w", err)) {
+		t.Error("IsDorisError(wrapped parse failure) = false, want true")
+	}
+	if IsDorisError(errors.New("plain")) {
+		t.Error("IsDorisError(plain error) = true, want false")
+	}
+	if IsDorisError(nil) {
+		t.Error("IsDorisError(nil) = true, want false")
 	}
 }
 

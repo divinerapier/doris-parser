@@ -59,20 +59,33 @@ type labelEvent struct {
 	index int
 }
 
-// Node is a parse-tree node produced by the parser.
+// Node is a parse-tree node produced by the parser: one match of one grammar
+// rule.
 //
-// Rule is the parser rule name; Alt is the alternative label ("" when the
-// grammar does not label the alternative).  Labels maps element labels written
-// as "x=" or "x+=" in the grammar to indexes into Children.  Start and End are
-// code point offsets, End exclusive; both are offsets into the source string
-// the tree was parsed from.
+// Nodes are read-only views over the parser's own tree.  Every position they
+// expose - Start, End and the offsets of [Token] - is a code point offset into
+// the source string the tree was parsed from, never a byte offset, so text can
+// be sliced by rune.
 type Node struct {
-	Rule     string
-	Alt      string
+	// Rule is the parser rule that produced the node, e.g. "selectClause".
+	Rule string
+
+	// Alt is the alternative label of the matched alternative, e.g.
+	// "arithmeticBinary"; it is empty when the grammar does not label it.
+	Alt string
+
+	// Children are the children in source order: *[Node] or *[Token] values.
 	Children []Child
-	Labels   map[string][]int
-	Start    int
-	End      int
+
+	// Labels maps an element label written as "x=" or "x+=" in the grammar to
+	// indexes into Children.  [Node.Child] and [Node.ChildrenOf] read it.
+	Labels map[string][]int
+
+	// Start is the code point offset of the node's first token.
+	Start int
+
+	// End is the exclusive code point offset just past the node's last token.
+	End int
 
 	events []labelEvent
 }

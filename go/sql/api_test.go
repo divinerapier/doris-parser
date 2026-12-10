@@ -1308,14 +1308,16 @@ func TestHintsRead(t *testing.T) {
 }
 
 func TestHintsWrite(t *testing.T) {
+	// args distinguishes a bare hint (nil) from an empty argument list ("").
+	args := func(value string) *string { return &value }
 	samples := []struct {
 		got  string
 		want string
 	}{
-		{sql.SetHint("select 1", "SET_VAR", "a=1", nil), "select /*+ SET_VAR(a=1) */ 1"},
-		{sql.SetHintOptional("select 1", "BROADCAST", nil, nil), "select /*+ BROADCAST */ 1"},
-		{sql.SetHint("select 1", "SET_VAR", "", nil), "select /*+ SET_VAR() */ 1"},
-		{sql.SetHint("select /*+ SET_VAR(a=1) */ 1", "SET_VAR", "b=2", nil),
+		{sql.SetHint("select 1", "SET_VAR", args("a=1"), nil), "select /*+ SET_VAR(a=1) */ 1"},
+		{sql.SetHint("select 1", "BROADCAST", nil, nil), "select /*+ BROADCAST */ 1"},
+		{sql.SetHint("select 1", "SET_VAR", args(""), nil), "select /*+ SET_VAR() */ 1"},
+		{sql.SetHint("select /*+ SET_VAR(a=1) */ 1", "SET_VAR", args("b=2"), nil),
 			"select /*+ SET_VAR(b=2) */ 1"},
 		{sql.SetHintValue("select 1", "a", "1", "", nil), "select /*+ SET_VAR(a=1) */ 1"},
 		{sql.SetHintValue("select /*+ SET_VAR(a=1) */ 1", "a", "2", "", nil),
@@ -1635,6 +1637,50 @@ func TestRewriteErrors(t *testing.T) {
 	whereErr("statement without a WHERE target", "show tables", []string{"k > 0"}, nil, "the statement has no query or DML target for WHERE")
 	whereErr("no condition list", "select * from t", nil, nil, "pass allow= or deny=")
 	whereErr("blank condition list", "select * from t", nil, []string{"  "}, "the condition list is empty")
+}
+
+// TestDorisErrorIdentity pins the marker interface shared by the low-level
+// runtime and this package: a parse failure and a rewrite failure are both
+// sql.DorisError and dorisparser.DorisError, while unrelated errors are not.
+func TestDorisErrorIdentity(t *testing.T) {
+	_, parseErr := sql.Parse("select from", nil)
+	if parseErr == nil {
+		t.Fatal(`Parse("select from") succeeded, want a syntax error`)
+	}
+	var lowParse *dorisparser.ParseError
+	if !errors.As(parseErr, &lowParse) {
+		t.Fatalf("parse failure is %T, want *dorisparser.ParseError", parseErr)
+	}
+	var marker sql.DorisError
+	if !errors.As(parseErr, &marker) {
+		t.Errorf("parse failure %T does not implement sql.DorisError", parseErr)
+	}
+	if !dorisparser.IsDorisError(parseErr) {
+		t.Error("IsDorisError(parse failure) = false, want true")
+	}
+	if !dorisparser.IsDorisError(fmt.Errorf("wrapped: %w", parseErr)) {
+		t.Error("IsDorisError(wrapped parse failure) = false, want true")
+	}
+
+	_, rewriteErr := sql.RewriteLimit("show tables", 1, nil, "set", false, nil)
+	var lowRewrite *sql.RewriteError
+	if !errors.As(rewriteErr, &lowRewrite) {
+		t.Fatalf("rewrite failure is %T, want *sql.RewriteError", rewriteErr)
+	}
+	marker = nil
+	if !errors.As(rewriteErr, &marker) {
+		t.Errorf("rewrite failure %T does not implement sql.DorisError", rewriteErr)
+	}
+	if !dorisparser.IsDorisError(rewriteErr) {
+		t.Error("IsDorisError(rewrite failure) = false, want true")
+	}
+
+	if dorisparser.IsDorisError(errors.New("plain")) {
+		t.Error("IsDorisError(plain error) = true, want false")
+	}
+	if dorisparser.IsDorisError(nil) {
+		t.Error("IsDorisError(nil) = true, want false")
+	}
 }
 
 // TestRewriteKeepsCodePointOffsets checks that a rewrite splices by code point

@@ -130,6 +130,12 @@ The libraries expose two clearly separated layers:
 The high-level layer is built exclusively on the low-level one, so the raw
 behaviour never changes.  Contract: [docs/high-level-api.md](docs/high-level-api.md).
 
+The Python high-level layer is a package (`doris_parser/sql/`) split by concern
+(options, nodes, statement, expression, entry, split, hints, rewrite, format);
+its façade docstring is the API index.  Every library error derives from
+`DorisError`.  Design rationale and contribution rules:
+[docs/api-review.md](docs/api-review.md).
+
 ```python
 from doris_parser import sql                      # high-level
 stmt = sql.parse_one("select a.k from db.t a where a.v > 1 limit 10")

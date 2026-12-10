@@ -14,6 +14,23 @@ use crate::Token;
 use super::text::{chars, slice, unquote};
 use super::Options;
 
+/// One `key=value` assignment of a hint's argument list.
+///
+/// Keys are stored without quotes; values are the source text with surrounding
+/// whitespace removed.  Arguments that are not assignments (such as `t1 t2` in
+/// `leading(t1 t2)`) do not appear here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HintAssignment {
+    /// The assignment key, without quotes.
+    pub key: String,
+    /// The assignment value, without surrounding whitespace.
+    ///
+    /// The parser currently always records `Some`, including an empty string
+    /// for `key=`; the option keeps the reference API's shape, where an
+    /// assignment without a value part is representable.
+    pub value: Option<String>,
+}
+
 /// One hint statement inside a `/*+ ... */` block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hint {
@@ -22,7 +39,7 @@ pub struct Hint {
     /// The raw text between the parentheses; `None` when there are none.
     pub args: Option<String>,
     /// The `key=value` assignments found inside the arguments.
-    pub assignments: Vec<(String, Option<String>)>,
+    pub assignments: Vec<HintAssignment>,
     /// The exact source text of this hint statement, for example `SET_VAR(a=1)`.
     pub text: String,
 }
@@ -42,7 +59,7 @@ struct Assignment {
 struct HintSpan {
     name: String,
     args: Option<String>,
-    assignments: Vec<(String, Option<String>)>,
+    assignments: Vec<HintAssignment>,
     text: String,
     block_start: usize,
     block_end: usize,
@@ -502,7 +519,10 @@ fn hint_spans(text: &str, opts: &Options) -> Vec<HintSpan> {
             };
             let assignments = assignment_spans
                 .iter()
-                .map(|assignment| (assignment.name.clone(), assignment.value.clone()))
+                .map(|assignment| HintAssignment {
+                    key: assignment.name.clone(),
+                    value: assignment.value.clone(),
+                })
                 .collect();
             out.push(HintSpan {
                 name: unquote(&name_token.text),

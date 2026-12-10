@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .errors import DorisError
 from .tables import Tables
 from .tree import Token
 
@@ -9,7 +10,7 @@ EOF_KIND = 0
 DEFAULT_CHANNEL = 0
 
 
-class LexError(Exception):
+class LexError(DorisError):
     """Raised for input the lexer cannot classify (should not happen: the
     grammar ends with an ``UNRECOGNIZED`` catch-all rule)."""
 
@@ -65,7 +66,11 @@ def _upper_cp(cp: int) -> int:
 def _accept_predicate(name: str, source: str, pos: int, fold_case: bool) -> bool:
     """Evaluate a lexer accept-time predicate against the lookahead."""
     n = len(source)
-    nxt = _upper_cp(ord(source[pos])) if (pos < n and fold_case) else (ord(source[pos]) if pos < n else -1)
+    nxt = (
+        _upper_cp(ord(source[pos]))
+        if (pos < n and fold_case)
+        else (ord(source[pos]) if pos < n else -1)
+    )
     if name == "is_valid_decimal":
         # Mirrors DorisLexer.isValidDecimal(): the character following the
         # token must not continue an identifier (uppercase letters, digits and
@@ -85,7 +90,9 @@ class Lexer:
 
     ``no_backslash_escapes`` selects the string literal rules used when the
     server runs with ``BACKSLASH_ESCAPES`` disabled (``NO_BACKSLASH_ESCAPES``
-    SQL mode).  Doris' ANTLR lexer exposes the same switch.
+    SQL mode).  ``case_sensitive`` disables the keyword case folding Doris
+    applies by default (``CaseInsensitiveStream``).  Both flags mirror the
+    options of the Go and Rust runtimes.
     """
 
     def __init__(
@@ -94,14 +101,16 @@ class Lexer:
         tables: Tables,
         *,
         no_backslash_escapes: bool = False,
-        case_insensitive: bool = True,
+        case_sensitive: bool = False,
     ) -> None:
         self.source = source
         self.tables = tables
         self.tokens_t = tables.tokens
-        self.case_insensitive = case_insensitive
+        self.case_sensitive = case_sensitive
         variants = self.tokens_t.variants
-        self.dfa = variants[1] if (no_backslash_escapes and len(variants) > 1) else variants[0]
+        self.dfa = (
+            variants[1] if (no_backslash_escapes and len(variants) > 1) else variants[0]
+        )
         self.n = len(source)
         self.toks: list[Token] = []
 
@@ -116,7 +125,7 @@ class Lexer:
         p = pos
         accept = dfa.accept
         preds = self.tokens_t.rule_accept_pred
-        fold = self.case_insensitive
+        fold = not self.case_sensitive
         while p < n:
             cp = ord(src[p])
             if fold:
@@ -182,7 +191,11 @@ class Lexer:
                     # not used by the Doris grammar; keep the text flowing
                     emit = False
             if emit:
-                name = rule_names[kind - 1] if 0 < kind <= len(rule_names) else "UNRECOGNIZED"
+                name = (
+                    rule_names[kind - 1]
+                    if 0 < kind <= len(rule_names)
+                    else "UNRECOGNIZED"
+                )
                 toks.append(
                     Token(
                         kind=kind,

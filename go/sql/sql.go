@@ -7,10 +7,61 @@
 // statement is this, which tables and CTEs does it touch (both the relations it
 // reads and the tables it writes), which columns does it select, where are its
 // clauses, how is it nested, and what does it look like formatted.  It also
-// splits scripts into statements ([SplitSQL]) and reads or rewrites optimizer
-// hints ([Hints], [HintValue], [SetHint], [SetHintValue], [RemoveHint],
-// [ClearHints]); both of those run the lexer only, so they work on SQL that
-// does not parse.
+// splits scripts into statements and reads or rewrites optimizer hints; both of
+// those run the lexer only, so they work on SQL that does not parse.
+//
+// The low-level package keeps its behaviour and its API; nothing here changes
+// it.  The three language runtimes (Python reference, Go, Rust) implement the
+// same contract, documented in docs/high-level-api.md, and are compared field
+// by field against the shared corpus in testdata/api.
+//
+// The API is grouped by concern:
+//
+// # Parsing
+//
+// [Parse], [ParseOne], [ParseExpression], [Options], [DefaultOptions].
+//
+// # Statement model
+//
+// [Statement], [TableRef], [ColumnRef], [Expression].  A [Statement] is the
+// semantic view of one statement, [TableRef] and [ColumnRef] are its relation
+// and select-item entries, and [Expression] is the semantic view of a
+// standalone expression.
+//
+// # Navigation
+//
+// [Node], [Child], [Token], [Node.Find], [Node.FindAll], [Node.Walk],
+// [Node.Ancestors], [Node.Arg], [Node.Args], [Node.Nodes], [Node.Tokens],
+// [Node.IsKind].  A [Node] keeps its parent link, so navigation goes up as well
+// as down.
+//
+// # Text helpers
+//
+// [FormatSQL], [SplitSQL].  Neither parses: [SplitSQL] only splits at top-level
+// semicolons and [FormatSQL] only re-lays-out tokens, so both accept SQL the
+// grammar would reject.
+//
+// # Hints
+//
+// [Hints], [HintValue], [SetHint], [SetHintValue], [RemoveHint], [ClearHints],
+// [Hint], [HintAssignment], [DefaultHintName].  Hint access is lexer-only as
+// well; the optional-argument spelling is the pointer in [SetHint]'s args.
+//
+// # Rewriting
+//
+// [RewriteLimit], [RewriteSelect], [RewriteWhere].  A rewrite splices one span
+// of the source and copies everything else verbatim, so untouched clauses keep
+// their case, comments and whitespace.
+//
+// # Errors
+//
+// [RewriteError], [DorisError], [dorisparser.ParseError],
+// [dorisparser.IsDorisError].  Text that does not parse comes back as a
+// *[dorisparser.ParseError]; a statement that parses but cannot be rewritten
+// comes back as a *[RewriteError].  Both implement [DorisError] (and
+// [dorisparser.DorisError]), so one errors.As check catches either.
+//
+// # Example
 //
 //	stmt, err := sql.ParseOne("select a.k from db.t a where a.v > 1 limit 10", nil)
 //	if err != nil {
@@ -20,16 +71,12 @@
 //	fmt.Println(*stmt.Tables[0].Database) // db
 //	fmt.Println(*stmt.Limit)              // limit 10
 //
-// The low-level package keeps its behaviour and its API; nothing here changes
-// it.  The three language runtimes (Python reference, Go, Rust) implement the
-// same contract, documented in docs/high-level-api.md, and are compared field
-// by field against the shared corpus in testdata/api.
-//
 // # Conventions
 //
 // Optional strings (a missing alias, catalog, clause) are *string: a nil
 // pointer means "absent" and the corpus serializes that as "-".  Slice fields
-// are never nil, so ranging over them is always safe.
+// are never nil, so ranging over them is always safe.  Every entry point whose
+// last parameter is *[Options] treats nil as [DefaultOptions].
 package sql
 
 import (

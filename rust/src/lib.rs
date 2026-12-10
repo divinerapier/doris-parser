@@ -16,10 +16,27 @@
 //! multi-statement entry point, [`parse_rule`] for any grammar rule, and
 //! [`parse_statement`] / [`parse_expression`] for the common single constructs.
 //!
+//! # Errors
+//!
+//! Syntax errors are [`ParseError`].  Rewrite failures in the high-level API
+//! are [`sql::RewriteError`].  Both implement [`DorisError`], the trait to use
+//! when a function may fail either way:
+//!
+//! ```
+//! use doris_parser::{parse, DorisError};
+//!
+//! fn validate(sql: &str) -> Result<(), Box<dyn DorisError>> {
+//!     parse(sql).map_err(|error| Box::new(error) as Box<dyn DorisError>)?;
+//!     Ok(())
+//! }
+//! assert!(validate("select 1").is_ok());
+//! ```
+//!
 //! All offsets exposed by this crate are **code point** offsets, matching the
 //! Python and Go runtimes.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod error;
 mod lexer;
@@ -37,7 +54,7 @@ mod tree;
 
 pub mod sql;
 
-pub use error::ParseError;
+pub use error::{DorisError, ParseError};
 pub use tree::{Child, Node, Token, Walk, WalkItem};
 
 /// Parser and lexer options.

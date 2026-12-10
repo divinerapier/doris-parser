@@ -44,7 +44,7 @@ def test_case_folding_default() -> None:
 
 
 def test_case_sensitive_option() -> None:
-    out = toks("SeLeCt 1", case_insensitive=False)
+    out = toks("SeLeCt 1", case_sensitive=True)
     assert out[0].name == "IDENTIFIER"
 
 

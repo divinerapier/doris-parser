@@ -25,4 +25,4 @@ dependencies = []
 test = ["pytest>=7"]
 
 [tool.setuptools]
-packages = ["doris_parser"]
+packages = ["doris_parser", "doris_parser.sql"]

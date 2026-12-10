@@ -62,6 +62,33 @@ through `Options.Entry` / the `-rule` CLI flag. The common ones are:
 code point `Offset`, the sorted `Expected` token display names and the
 `RuleStack`. Unknown entry rules wrap `dorisparser.ErrUnknownRule`.
 
+Every parse failure implements the `dorisparser.DorisError` marker interface,
+and so does the high-level package's `*sql.RewriteError`. Use
+`dorisparser.IsDorisError` when the distinction between the two does not
+matter:
+
+```go
+if dorisparser.IsDorisError(err) {
+	// a *dorisparser.ParseError or a *sql.RewriteError (wrapping included)
+}
+```
+
+## Hints
+
+The high-level package (`github.com/divinerapier/doris-parser/go/sql`) reads and
+edits optimizer hints with the lexer only, so hint functions work on SQL the
+parser would reject. `SetHint` takes the argument list as a pointer, matching
+Python's `args=None` and Rust's `Option<&str>`: `nil` renders a bare hint, while
+a pointer to `""` renders an empty argument list.
+
+```go
+args := "a=1"
+sql.SetHint("select 1", "SET_VAR", &args, nil) // select /*+ SET_VAR(a=1) */ 1
+empty := ""
+sql.SetHint("select 1", "SET_VAR", &empty, nil) // select /*+ SET_VAR() */ 1
+sql.SetHint("select 1", "BROADCAST", nil, nil)  // select /*+ BROADCAST */ 1
+```
+
 ## CLI
 
 ```sh

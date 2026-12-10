@@ -6,7 +6,7 @@
 //! CTEs and columns it touches, where are its clauses, what does it look like
 //! formatted, how is a script split into statements, which hints
 //! (`/*+ ... */`) does it carry, and how to rewrite its `LIMIT`, select list or
-//! `WHERE` (see [`rewrite_limit`], [`rewrite_select`] and [`rewrite_where`]).
+//! `WHERE`.
 //!
 //! ```
 //! use doris_parser::sql::{parse_one, Options};
@@ -27,6 +27,88 @@
 //! The low-level API (`parse`, `parse_with`, `tokenize`, the raw [`crate::Node`])
 //! stays in the crate root and is not affected by anything here.
 //!
+//! # API index
+//!
+//! The API is grouped by concern; every item below is re-exported from this
+//! module, so `doris_parser::sql::{...}` is the only path an application needs.
+//!
+//! ## Parsing
+//!
+//! - [`Options`] — lexer/parser switches shared by every entry point.
+//! - [`parse`] — parse a script into `Vec<Statement>`.
+//! - [`parse_one`] — parse exactly one statement.
+//! - [`parse_expression`] — parse a standalone [`Expression`].
+//!
+//! ## Statement model
+//!
+//! - [`Statement`] — kind, category, clauses/flags, CTEs, hints, tables and
+//!   columns of one statement.
+//! - [`TableRef`] — one `FROM`/`JOIN` relation, plus the `input_tables` /
+//!   `output_tables` read/write split.
+//! - [`ColumnRef`] — one item of the outermost SELECT list.
+//! - [`Expression`] — a standalone expression and its column references.
+//! - [`Json`] — the value behind every `to_dict()` / `to_json` /
+//!   `to_json_pretty` method of the model.
+//!
+//! ## Navigation
+//!
+//! - [`Node`] — a cheap, parent-aware view of one parse tree node.
+//! - [`Child`] — a node-or-token child of a [`Node`].
+//!
+//! ## Text helpers
+//!
+//! - [`split_sql`] — split a script on top-level semicolons (lexer only).
+//! - [`format_sql`] — clause-per-line whitespace normalisation.
+//!
+//! ## Hints
+//!
+//! - [`Hint`] — one hint statement, with [`HintAssignment`] entries for its
+//!   `key=value` arguments.
+//! - [`hints`] / [`hint_value`] — read hints without editing the SQL.
+//! - [`set_hint`] / [`set_hint_value`] / [`remove_hint`] / [`clear_hints`] —
+//!   text-preserving hint edits.
+//!
+//! ## Rewriting
+//!
+//! - [`rewrite_limit`] — set or shrink a `LIMIT`.
+//! - [`rewrite_select`] — filter a select list by column permissions.
+//! - [`rewrite_where`] — AND a row-permission predicate into `WHERE`.
+//!
+//! ## Errors
+//!
+//! Syntax failures are [`crate::ParseError`].  Rewrite helpers return the more
+//! precise [`RewriteError`], which keeps the parse error as its
+//! [`std::error::Error::source`]:
+//!
+//! ```
+//! use doris_parser::sql::{rewrite_limit, Options, RewriteError};
+//!
+//! let result: Result<String, RewriteError> = rewrite_limit(
+//!     "select * from t limit 10",
+//!     5,
+//!     None,
+//!     "set",
+//!     false,
+//!     &Options::default(),
+//! );
+//! assert_eq!(result.unwrap(), "select * from t limit 5");
+//! ```
+//!
+//! Both types implement [`DorisError`], the common identity to use when one
+//! function may fail either way:
+//!
+//! ```
+//! use doris_parser::sql::{parse_one, Options};
+//! use doris_parser::DorisError;
+//!
+//! fn first_statement(sql: &str) -> Result<String, Box<dyn DorisError>> {
+//!     let statement = parse_one(sql, &Options::default())
+//!         .map_err(|error| Box::new(error) as Box<dyn DorisError>)?;
+//!     Ok(statement.sql)
+//! }
+//! assert_eq!(first_statement("select 1").unwrap(), "select 1");
+//! ```
+//!
 //! # Ownership model
 //!
 //! Each parsed statement (or expression) owns an immutable snapshot of its
@@ -35,22 +117,29 @@
 //! child-index path from the snapshot root, so cloning and comparing nodes is
 //! cheap and parent links need no `Weak` pointers or interior mutability.
 
+mod expression;
 mod format;
 mod hint;
 mod json;
 mod node;
+mod relations;
 mod rewrite;
 mod split;
 mod statement;
 mod text;
 
+pub use crate::DorisError;
+pub use expression::{ColumnRef, Expression};
 pub use format::format_sql;
-pub use hint::{clear_hints, hint_value, hints, remove_hint, set_hint, set_hint_value, Hint};
+pub use hint::{
+    clear_hints, hint_value, hints, remove_hint, set_hint, set_hint_value, Hint, HintAssignment,
+};
 pub use json::Json;
 pub use node::{Child, Node};
+pub use relations::TableRef;
 pub use rewrite::{rewrite_limit, rewrite_select, rewrite_where, RewriteError};
 pub use split::split_sql;
-pub use statement::{ColumnRef, Expression, Statement, TableRef};
+pub use statement::Statement;
 
 use std::rc::Rc;
 

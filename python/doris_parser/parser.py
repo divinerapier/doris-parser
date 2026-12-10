@@ -17,6 +17,7 @@ import sys
 from dataclasses import dataclass
 from typing import Optional
 
+from .errors import DorisError
 from .tables import (
     OP_ALT_END,
     OP_CHECK_FOLLOW,
@@ -44,7 +45,7 @@ from .tree import Node, Token
 DEFAULT_MAX_DEPTH = 2500
 
 
-class ParseError(Exception):
+class ParseError(DorisError):
     """A syntax error with position, expectation set and rule stack."""
 
     def __init__(
@@ -135,9 +136,7 @@ class Parser:
         if tok.kind != 0:
             self.max_pos = self.pos
             self.expected = set()
-            raise self._syntax_error(
-                f"extraneous input {tok.text!r} after {rule_name}"
-            )
+            raise self._syntax_error(f"extraneous input {tok.text!r} after {rule_name}")
         from .tree import finalize
 
         finalize(node)
@@ -158,12 +157,20 @@ class Parser:
             self.expected.add(kind)
 
     def _syntax_error(self, message: Optional[str] = None) -> ParseError:
-        tok = self.toks[self.max_pos] if 0 <= self.max_pos < len(self.toks) else self._peek()
+        tok = (
+            self.toks[self.max_pos]
+            if 0 <= self.max_pos < len(self.toks)
+            else self._peek()
+        )
         expected = tuple(
             sorted({self.tables.token_display(k) for k in self.expected}),
         )
         if message is None:
-            message = f"unexpected input {tok.text!r}" if tok.text else "unexpected end of input"
+            message = (
+                f"unexpected input {tok.text!r}"
+                if tok.text
+                else "unexpected end of input"
+            )
         return ParseError(
             message,
             line=tok.line,
@@ -276,7 +283,11 @@ class Parser:
                 nmarks = len(self.marks)
                 node = Node(rule.name, sf.label, cur.start)
                 node.children.append(cur)
-                head_label = rule.suffix_head_label[si] if si < len(rule.suffix_head_label) else ""
+                head_label = (
+                    rule.suffix_head_label[si]
+                    if si < len(rule.suffix_head_label)
+                    else ""
+                )
                 if head_label:
                     node._events.append((head_label, 0))
                 r = self._run(sf.pc, node)
@@ -303,14 +314,18 @@ class Parser:
             b = prog[pc + 2]
             pc += 3
             if op == OP_TOKEN:
-                tok = self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                tok = (
+                    self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                )
                 if tok.kind != a:
                     self._fail(a)
                     return None
                 node.children.append(tok)
                 self.pos += 1
             elif op == OP_SET:
-                tok = self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                tok = (
+                    self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                )
                 if tok.kind not in self.t.sets[a]:
                     for k in self.t.sets[a]:
                         self._fail(k)
@@ -318,21 +333,27 @@ class Parser:
                 node.children.append(tok)
                 self.pos += 1
             elif op == OP_NOTSET:
-                tok = self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                tok = (
+                    self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                )
                 if tok.kind in self.t.sets[a]:
                     self._fail(tok.kind)
                     return None
                 node.children.append(tok)
                 self.pos += 1
             elif op == OP_ANY:
-                tok = self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                tok = (
+                    self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                )
                 if tok.kind == 0:
                     self._fail(tok.kind)
                     return None
                 node.children.append(tok)
                 self.pos += 1
             elif op == OP_EOF:
-                tok = self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                tok = (
+                    self.toks[self.pos] if self.pos < len(self.toks) else self.toks[-1]
+                )
                 if tok.kind != 0:
                     self._fail(0)
                     return None
@@ -420,7 +441,10 @@ class Parser:
                 pos = self.pos
                 if pos < len(self.toks) - 1:
                     fs = a
-                    if 0 <= fs < len(self.t.sets) and self.toks[pos].kind not in self.t.sets[fs]:
+                    if (
+                        0 <= fs < len(self.t.sets)
+                        and self.toks[pos].kind not in self.t.sets[fs]
+                    ):
                         return None
             elif op == OP_LABEL_MARK:
                 self.marks.append((node, len(node.children)))
@@ -434,7 +458,9 @@ class Parser:
                 for idx in range(start, len(node.children)):
                     node._events.append((label, idx))
             elif op == OP_PRED:
-                name = self.t.predicates[a]["name"] if a < len(self.t.predicates) else ""
+                name = (
+                    self.t.predicates[a]["name"] if a < len(self.t.predicates) else ""
+                )
                 if not self.pred_values.get(name, False):
                     return None
             else:

@@ -45,11 +45,14 @@ def test_api_corpus() -> None:
         text = unescape(raw_line)
         got = build_row(sql.parse_one(text))
         if got != expected:
-            failures.append(f"case {index}: {text[:80]!r}\n  expected {expected[:200]}\n  got      {got[:200]}")
+            failures.append(
+                f"case {index}: {text[:80]!r}\n  expected {expected[:200]}\n  got      {got[:200]}"
+            )
     print(f"api corpus: {len(CASES) - len(failures)}/{len(CASES)} passed")
     if failures:
         pytest.fail(
-            f"{len(failures)}/{len(CASES)} api cases failed:\n" + "\n".join(failures[:8]),
+            f"{len(failures)}/{len(CASES)} api cases failed:\n"
+            + "\n".join(failures[:8]),
             pytrace=False,
         )
 
@@ -58,9 +61,15 @@ def test_api_corpus() -> None:
 
 
 def test_parse_returns_statements_in_order() -> None:
-    statements = sql.parse("select 1; insert into t values (1); create table t2 (k int)")
+    statements = sql.parse(
+        "select 1; insert into t values (1); create table t2 (k int)"
+    )
     assert [s.category for s in statements] == ["SELECT", "INSERT", "CREATE"]
-    assert [s.kind for s in statements] == ["statementDefault", "insertTable", "createTable"]
+    assert [s.kind for s in statements] == [
+        "statementDefault",
+        "insertTable",
+        "createTable",
+    ]
 
 
 def test_parse_empty_input() -> None:
@@ -123,7 +132,9 @@ def test_category_mapping() -> None:
 
 def test_table_extraction() -> None:
     statement = sql.parse_one("select * from cat.db.tbl a join u b on a.k = b.k")
-    assert [(t.kind, t.catalog, t.database, t.name, t.alias) for t in statement.tables] == [
+    assert [
+        (t.kind, t.catalog, t.database, t.name, t.alias) for t in statement.tables
+    ] == [
         ("table", "cat", "db", "tbl", "a"),
         ("table", None, None, "u", "b"),
     ]
@@ -154,7 +165,11 @@ def test_clauses_and_flags() -> None:
     statement = sql.parse_one(
         "select a from t where a > 1 group by a having count(*) > 1 order by a limit 3"
     )
-    assert (statement.has_where, statement.has_group_by, statement.has_having) == (True, True, True)
+    assert (statement.has_where, statement.has_group_by, statement.has_having) == (
+        True,
+        True,
+        True,
+    )
     assert statement.where == "where a > 1"
     assert statement.group_by == "group by a"
     assert statement.limit == "limit 3"
@@ -189,7 +204,9 @@ def test_node_navigation() -> None:
 
 def test_labeled_arguments() -> None:
     tree = dp.parse("select a as b from t")
-    aliases = [n for n in tree.walk() if isinstance(n, dp.Node) and n.rule == "namedExpression"][0]
+    aliases = [
+        n for n in tree.walk() if isinstance(n, dp.Node) and n.rule == "namedExpression"
+    ][0]
     assert "expression" in [c.rule for c in aliases.children if isinstance(c, dp.Node)]
 
 
@@ -241,7 +258,9 @@ def _load_tsv(name: str) -> list[list[str]]:
         pytest.skip(f"missing {path}; run tools/api_cases.py")
     with open(path, encoding="utf-8") as fh:
         # a row may be a single tab (empty SQL / empty list) -- keep it
-        return [line.rstrip("\n").split("\t") for line in fh if line.strip() or "\t" in line]
+        return [
+            line.rstrip("\n").split("\t") for line in fh if line.strip() or "\t" in line
+        ]
 
 
 def test_split_corpus() -> None:
@@ -273,8 +292,14 @@ def test_input_output_tables() -> None:
         "select * from db.t a join u b on a.k = b.k": ([("db", "t"), (None, "u")], []),
         "insert into tgt select * from src": ([(None, "src")], [(None, "tgt")]),
         "insert into tgt values (1)": ([], [(None, "tgt")]),
-        "update tgt set k = 1 where k in (select k from u)": ([(None, "u")], [(None, "tgt")]),
-        "delete from tgt where k in (select k from u)": ([(None, "u")], [(None, "tgt")]),
+        "update tgt set k = 1 where k in (select k from u)": (
+            [(None, "u")],
+            [(None, "tgt")],
+        ),
+        "delete from tgt where k in (select k from u)": (
+            [(None, "u")],
+            [(None, "tgt")],
+        ),
         "merge into tgt using src on tgt.k = src.k when matched then update set k = 1": (
             [(None, "src")],
             [(None, "tgt")],
@@ -309,14 +334,21 @@ def test_io_tables_corpus() -> None:
         if got_in != fields[9] or got_out != fields[10]:
             failures.append(f"{text[:60]!r}: inputs {got_in!r} vs {fields[9]!r}")
     if failures:
-        pytest.fail("io table corpus failures:\n" + "\n".join(failures[:6]), pytrace=False)
+        pytest.fail(
+            "io table corpus failures:\n" + "\n".join(failures[:6]), pytrace=False
+        )
 
 
 def api_row_tables(tables) -> str:
     return "\x1f".join(
-        ":".join(
-            [t.kind, t.catalog or "-", t.database or "-", t.name or "-", t.alias or "-", t.text]
-        )
+        ":".join([
+            t.kind,
+            t.catalog or "-",
+            t.database or "-",
+            t.name or "-",
+            t.alias or "-",
+            t.text,
+        ])
         for t in tables
     )
 
@@ -375,7 +407,10 @@ def test_hints_write() -> None:
     assert sql.remove_hint("select /*+ SET_VAR(a=1, b=2) */ 1", "a") == (
         "select /*+ SET_VAR(b=2) */ 1"
     )
-    assert sql.clear_hints("select /*+ SET_VAR(a=1) */ 1 /* keep */") == "select 1 /* keep */"
+    assert (
+        sql.clear_hints("select /*+ SET_VAR(a=1) */ 1 /* keep */")
+        == "select 1 /* keep */"
+    )
 
 
 def test_statement_hints_property() -> None:
@@ -440,7 +475,9 @@ def test_expression_corpus() -> None:
         if expr.columns != expected_columns or expr.sql != expected_sql:
             failures.append(f"{text!r}: columns {expr.columns!r}/{expected_columns!r}")
     if failures:
-        pytest.fail("expression corpus failures:\n" + "\n".join(failures[:8]), pytrace=False)
+        pytest.fail(
+            "expression corpus failures:\n" + "\n".join(failures[:8]), pytrace=False
+        )
 
 
 def test_tree_corpus() -> None:
@@ -469,7 +506,9 @@ def test_format_corpus() -> None:
         if got != expected:
             failures.append(f"indent={indent} {text[:40]!r}: {got!r} != {expected!r}")
     if failures:
-        pytest.fail("format corpus failures:\n" + "\n".join(failures[:8]), pytrace=False)
+        pytest.fail(
+            "format corpus failures:\n" + "\n".join(failures[:8]), pytrace=False
+        )
 
 
 def test_error_corpus() -> None:
@@ -531,7 +570,9 @@ def test_rewrite_corpus() -> None:
                 _rewrite_call(op, text, a, b, deep_flag)
             except sql.RewriteError as exc:
                 if expected[1:] not in str(exc):
-                    failures.append(f"{op} {text!r}: message {exc!r} != {expected[1:]!r}")
+                    failures.append(
+                        f"{op} {text!r}: message {exc!r} != {expected[1:]!r}"
+                    )
             else:
                 failures.append(f"{op} {text!r}: expected {expected[1:]!r}")
             continue
@@ -543,15 +584,26 @@ def test_rewrite_corpus() -> None:
         if got != expected:
             failures.append(f"{op} {text!r}: {got!r} != {expected!r}")
     if failures:
-        pytest.fail("rewrite corpus failures:\n" + "\n".join(failures[:8]), pytrace=False)
+        pytest.fail(
+            "rewrite corpus failures:\n" + "\n".join(failures[:8]), pytrace=False
+        )
 
 
 def test_rewrite_limit_basics() -> None:
     assert sql.rewrite_limit("select * from t limit 10", 5) == "select * from t limit 5"
     assert sql.rewrite_limit("select * from t", 5) == "select * from t limit 5"
-    assert sql.rewrite_limit("select * from t", 5, offset=3) == "select * from t limit 3, 5"
-    assert sql.rewrite_limit("select * from t limit 10", 5, mode="min") == "select * from t limit 5"
-    assert sql.rewrite_limit("select * from t limit 3", 5, mode="min") == "select * from t limit 3"
+    assert (
+        sql.rewrite_limit("select * from t", 5, offset=3)
+        == "select * from t limit 3, 5"
+    )
+    assert (
+        sql.rewrite_limit("select * from t limit 10", 5, mode="min")
+        == "select * from t limit 5"
+    )
+    assert (
+        sql.rewrite_limit("select * from t limit 3", 5, mode="min")
+        == "select * from t limit 3"
+    )
     assert sql.rewrite_limit("select * from t limit 2, 10", 5, mode="min") == (
         "select * from t limit 2, 5"
     )
@@ -565,11 +617,21 @@ def test_rewrite_limit_basics() -> None:
 
 
 def test_rewrite_select_basics() -> None:
-    assert sql.rewrite_select("select a, b, c from t", allow=["a", "b"]) == "select a, b from t"
-    assert sql.rewrite_select("select a, b, c from t", deny=["c"]) == "select a, b from t"
-    assert sql.rewrite_select("select * from t", allow=["a", "b"]) == "select a, b from t"
+    assert (
+        sql.rewrite_select("select a, b, c from t", allow=["a", "b"])
+        == "select a, b from t"
+    )
+    assert (
+        sql.rewrite_select("select a, b, c from t", deny=["c"]) == "select a, b from t"
+    )
+    assert (
+        sql.rewrite_select("select * from t", allow=["a", "b"]) == "select a, b from t"
+    )
     assert sql.rewrite_select("select t.* from t", allow=["a"]) == "select t.a from t"
-    assert sql.rewrite_select("select * from t", deny=["a"]) == "select * except (a) from t"
+    assert (
+        sql.rewrite_select("select * from t", deny=["a"])
+        == "select * except (a) from t"
+    )
     assert sql.rewrite_select("select * except (x) from t", deny=["a"]) == (
         "select * except (x, a) from t"
     )
@@ -577,9 +639,12 @@ def test_rewrite_select_basics() -> None:
     with pytest.raises(sql.RewriteError):
         sql.rewrite_select("select a as x from t", deny=["x"])
     # union branches are rewritten together
-    assert sql.rewrite_select(
-        "select a, b from t union all select c, d from u", allow=["a", "d"]
-    ) == "select a from t union all select d from u"
+    assert (
+        sql.rewrite_select(
+            "select a, b from t union all select c, d from u", allow=["a", "d"]
+        )
+        == "select a from t union all select d from u"
+    )
 
 
 def test_rewrite_where_basics() -> None:

@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "python"))
 
 import doris_parser as dp  # noqa: E402
+
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 from doris_grammar.encoding import escape, unescape  # noqa: E402
@@ -33,7 +34,7 @@ def test_fixture_files_are_aligned() -> None:
     assert len(STATEMENTS) > 100
 
 
-@pytest.mark.parametrize("index", range(len(STATEMENTS)), ids=lambda i: f"stmt{ i }")
+@pytest.mark.parametrize("index", range(len(STATEMENTS)), ids=lambda i: f"stmt{i}")
 def test_conformance(index: int) -> None:
     sql = unescape(STATEMENTS[index])
     tree = dp.parse(sql)

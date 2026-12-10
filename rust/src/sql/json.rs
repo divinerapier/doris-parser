@@ -7,6 +7,16 @@
 
 use std::fmt;
 
+/// Render an optional string as a JSON string, or `null` when absent.
+///
+/// This is the shape the `to_dict()` helpers use for every optional field.
+pub(crate) fn optional_text(value: &Option<String>) -> Json {
+    match value {
+        Some(text) => Json::String(text.clone()),
+        None => Json::Null,
+    }
+}
+
 /// A JSON value.
 ///
 /// It plays the role of the Python `dict` / `list` / scalar values returned by

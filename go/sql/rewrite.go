@@ -18,19 +18,45 @@ import (
 	"strings"
 )
 
+// DorisError is the marker interface implemented by every error the high-level
+// API reports.  Failures are split by origin: text that does not parse comes
+// back as a *[dorisparser.ParseError] (which is also a
+// [dorisparser.DorisError]), while a statement that parses but cannot be
+// rewritten comes back as a *[RewriteError].  Both carry the marker, so one
+// check catches either:
+//
+//	var derr sql.DorisError
+//	if errors.As(err, &derr) {
+//		// a *dorisparser.ParseError or a *sql.RewriteError
+//	}
+type DorisError interface {
+	error
+
+	// DorisError is a marker method; it carries no information.
+	DorisError()
+}
+
 // RewriteError reports that a rewrite cannot be applied to the given text: the
 // text does not hold exactly one statement, the statement has no target for the
 // requested change, or the change would remove every select item.  A syntax
-// error is not a RewriteError: it surfaces as the *dorisparser.ParseError [Parse]
-// produced, unchanged.
+// error is not a RewriteError: it surfaces as the *dorisparser.ParseError
+// [Parse] produced, unchanged.  Both kinds implement [DorisError].
 type RewriteError struct {
 	// Message is the human readable reason.  It is identical to the message of
 	// the Python reference implementation.
 	Message string
 }
 
-// Error implements error.
+// Error implements [error]; it returns Message verbatim.
 func (e *RewriteError) Error() string { return e.Message }
+
+// DorisError implements [DorisError], marking every *[RewriteError] as a Doris
+// parser error so that errors.As and [dorisparser.IsDorisError] can recognise
+// it.
+func (e *RewriteError) DorisError() {}
+
+// Compile-time proof that *RewriteError carries the marker.
+var _ DorisError = (*RewriteError)(nil)
 
 // rewriteError builds a RewriteError from a fixed message.
 func rewriteError(message string) *RewriteError { return &RewriteError{Message: message} }

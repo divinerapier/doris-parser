@@ -3,20 +3,58 @@
 //
 // The lexer and the backtracking parser are driven by flat tables generated
 // from the vendored Nereids grammar (grammar/DorisLexer.g4 and
-// grammar/DorisParser.g4) by tools/doris_grammar.  This package (package
-// dorisparser, in go/) is a faithful port of the Python reference runtime in
-// python/doris_parser and produces byte identical s-expressions:
+// grammar/DorisParser.g4) by tools/doris_grammar.  This package is a faithful
+// port of the Python reference runtime in python/doris_parser and produces byte
+// identical s-expressions.  There is no separate AST layer: the parse tree of
+// [Node] and [Token] values is the statement model.
+//
+// The API is grouped by concern:
+//
+// # Parsing
+//
+// [Parse], [ParseWith], [ParseRule], [ParseStatement], [ParseExpression],
+// [Tokenize], [TokenizeWith].  The entry rule and the lexer/parser budgets are
+// configured with [Options]; the defaults are [DefaultEntry] and
+// [DefaultMaxDepth].
+//
+// # Statement model
+//
+// [Node], [Token], [Child].  A [Node] is one grammar rule match, a [Token] one
+// lexed token, and every element of [Node.Children] is one of the two.
+//
+// # Navigation
+//
+// [Node.FindAll], [Node.Walk], [Node.Child], [Node.ChildrenOf], [Node.Nodes],
+// [Node.Tokens].
+//
+// # Text helpers
+//
+// [Node.Text], [Node.Sexpr], [Node.SexprRuleNames], [Token.End], [Token.Sexpr].
+// Positions are code point offsets, never byte offsets: [Node.Start] and
+// [Token.Start] index runes, and [Node.Text] slices the source the tree was
+// parsed from by rune.
+//
+// # Errors
+//
+// [ParseError], [ErrUnknownRule], [DorisError], [IsDorisError].  Parse returns
+// a *[ParseError] (which implements [DorisError]); the same marker is
+// implemented by the high-level package's rewrite errors, so [IsDorisError] is
+// the portable way to ask "did a Doris parser layer reject this?".
+//
+// # Higher level
+//
+// The companion package
+// github.com/divinerapier/doris-parser/go/sql adds the statement model, the
+// split/format text helpers and the hint and rewriting operations, all on top
+// of this runtime.
+//
+// # Example
 //
 //	tree, err := dorisparser.Parse("SELECT a FROM t WHERE b > 1")
 //	if err != nil {
 //		return err
 //	}
 //	fmt.Println(tree.Sexpr())
-//
-// Use [Tokenize] to run only the lexer, [Parse] / [ParseWith] to run the full
-// grammar from any entry rule, and [ParseStatement] / [ParseExpression] for the
-// two most common entry points.  The tables document the grammar; there is no
-// separate AST layer.
 package dorisparser
 
 // DefaultEntry is the parser rule used when [Options.Entry] is empty: a
@@ -89,7 +127,9 @@ func Parse(sql string) (*Node, error) {
 	return ParseWith(sql, Options{})
 }
 
-// ParseWith parses sql with explicit options.
+// ParseWith parses sql with explicit options: the entry rule and the
+// recursion/instruction budgets come from opts, and the result has the same
+// contract as [Parse] (a non-nil error is always a *[ParseError]).
 func ParseWith(sql string, opts Options) (*Node, error) {
 	o := opts.withDefaults()
 	toks := newLexer(sql, o.NoBackslashEscapes, !o.CaseSensitive).tokenize()

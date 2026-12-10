@@ -11,7 +11,8 @@ print(tree.sexpr())
 print([n.text("SELECT a, count(*) FROM t WHERE b > 1 GROUP BY a") for n in tree.find_all("querySpecification")])
 ```
 
-Two layers are available:
+Two layers are available (the high-level layer is a package split by concern;
+every library error derives from `DorisError`):
 
 ```python
 from doris_parser import sql          # high-level: statements, tables, columns
@@ -26,3 +27,9 @@ Run the tests from the repository root:
 ```bash
 cd python && python -m pytest tests -q
 ```
+
+## Python package split
+
+`doris_parser.sql` is a package: `options`, `internal`, `nodes`, `statement`,
+`expression`, `entry`, `split`, `hints`, `rewrite`, `format`.  One concern per
+module; `__init__` is export-only and its docstring is the API index.

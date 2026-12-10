@@ -376,17 +376,14 @@ func insertBlock(text, block string, opts *Options) string {
 // block is inserted right after the first SELECT token (or after the first
 // token when there is none), with one space on each side.
 //
-// args is the raw argument text, so args == "" renders "name()".  Use
-// [SetHintOptional] to express "no argument list at all" ("name") the way
-// Python's args=None does.
-func SetHint(text, name, args string, opts *Options) string {
-	return SetHintOptional(text, name, &args, opts)
-}
-
-// SetHintOptional is [SetHint] with an optional argument list: a nil args
-// renders a bare hint ("/*+ name */"), a non-nil args renders
-// "name(args)" (including the empty string, which renders "name()").
-func SetHintOptional(text, name string, args *string, opts *Options) string {
+// args is the raw argument text, and the pointer distinguishes the two Doris
+// spellings: nil renders a bare hint ("/*+ NAME */"), while a non-nil pointer
+// renders "NAME(args)" - the empty string included, which yields
+// "/*+ NAME() */".  That is Python's args=None versus args="" and Rust's
+// Option<&str>::None versus Some("").
+//
+// A nil opts means [DefaultOptions].
+func SetHint(text, name string, args *string, opts *Options) string {
 	runes := []rune(text)
 	parsed := hintStatements(text, opts)
 	for _, hint := range parsed {

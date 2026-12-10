@@ -21,6 +21,7 @@ The low-level API is stable and safe to use directly.
 from __future__ import annotations
 
 from . import __version__, parse, tables, tokenize
+from .errors import DorisError
 from .lexer import LexError, Lexer
 from .parser import ParseError, Parser
 from .tables import (
@@ -48,6 +49,7 @@ from .tables import (
 from .tree import Node, Token
 
 __all__ = [
+    "DorisError",
     "LexError",
     "Lexer",
     "Node",

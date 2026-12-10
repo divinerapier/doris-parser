@@ -118,23 +118,44 @@ type Statement struct {
 	// sides).
 	Columns []ColumnRef
 
-	// HasWhere, HasGroupBy, HasOrderBy, HasHaving, HasQualify, HasLimit and
-	// HasJoin report whether the corresponding clause occurs anywhere.
-	HasWhere   bool
-	HasGroupBy bool
-	HasOrderBy bool
-	HasHaving  bool
-	HasQualify bool
-	HasLimit   bool
-	HasJoin    bool
+	// HasWhere reports whether a WHERE clause occurs anywhere in the
+	// statement, nested queries included.
+	HasWhere bool
 
-	// Where, GroupBy, Having, Qualify, Limit and OrderBy are the source text of
-	// the first matching clause, or nil when absent.
-	Where   *string
+	// HasGroupBy reports whether a GROUP BY (aggClause) occurs anywhere.
+	HasGroupBy bool
+
+	// HasOrderBy reports whether an ORDER BY (sortClause) occurs anywhere.
+	HasOrderBy bool
+
+	// HasHaving reports whether a HAVING clause occurs anywhere.
+	HasHaving bool
+
+	// HasQualify reports whether a QUALIFY clause occurs anywhere.
+	HasQualify bool
+
+	// HasLimit reports whether a LIMIT clause occurs anywhere.
+	HasLimit bool
+
+	// HasJoin reports whether a JOIN relation occurs anywhere.
+	HasJoin bool
+
+	// Where is the source text of the first WHERE clause, or nil when absent.
+	Where *string
+
+	// GroupBy is the source text of the first GROUP BY clause, or nil.
 	GroupBy *string
-	Having  *string
+
+	// Having is the source text of the first HAVING clause, or nil.
+	Having *string
+
+	// Qualify is the source text of the first QUALIFY clause, or nil.
 	Qualify *string
-	Limit   *string
+
+	// Limit is the source text of the first LIMIT clause, or nil.
+	Limit *string
+
+	// OrderBy is the source text of the first ORDER BY clause, or nil.
 	OrderBy *string
 
 	// SQL is the exact source text of the statement.

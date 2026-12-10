@@ -32,8 +32,9 @@ type Child interface {
 // parent link (absent in the low-level tree), the source it was parsed from,
 // and wraps its children as Nodes or Tokens.
 //
-// Kind is the parser rule name and Alt the alternative label ("#name" in the
-// grammar); Alt is empty when the grammar does not label the alternative.
+// It is a read-only view: navigation, text and serialization all derive from
+// the low-level tree, and the offsets are code point offsets like the ones it
+// mirrors.
 type Node struct {
 	// Kind is the parser rule this node came from, e.g. "selectClause".
 	Kind string

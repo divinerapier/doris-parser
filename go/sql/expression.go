@@ -51,22 +51,30 @@ func collectColumns(node *Node) []string {
 	return columns
 }
 
-// Find forwards [Node.Find].
+// Find returns the first node of the expression subtree matching a rule name
+// or an alternative label, or nil when nothing matches.  It forwards
+// [Node.Find] to [Expression.Node].
 func (e *Expression) Find(name string) *Node { return e.Node.Find(name) }
 
-// FindAll forwards [Node.FindAll].
+// FindAll returns every node of the expression subtree matching a rule name or
+// an alternative label, in document order; it returns nil when nothing matches.
+// It forwards [Node.FindAll] to [Expression.Node].
 func (e *Expression) FindAll(name string) []*Node { return e.Node.FindAll(name) }
 
-// Walk forwards [Node.Walk].
+// Walk returns the expression subtree in pre-order (the root first), tokens
+// excluded; it forwards [Node.Walk] to [Expression.Node].
 func (e *Expression) Walk() []*Node { return e.Node.Walk() }
 
-// Ancestors forwards [Node.Ancestors].
+// Ancestors returns the parent chain of the expression root, nearest first; it
+// is empty because [Expression.Node] is a root.  It forwards [Node.Ancestors].
 func (e *Expression) Ancestors() []*Node { return e.Node.Ancestors() }
 
-// Arg forwards [Node.Arg].
+// Arg returns the expression child bound to an element label, or nil when the
+// label is absent; it forwards [Node.Arg] to [Expression.Node].
 func (e *Expression) Arg(label string) Child { return e.Node.Arg(label) }
 
-// Args forwards [Node.Args].
+// Args returns every expression child bound to an element label, in source
+// order; it returns nil when the label is absent.  It forwards [Node.Args].
 func (e *Expression) Args(label string) []Child { return e.Node.Args(label) }
 
 // ToDict returns the dictionary shape of the expression: its columns and node.

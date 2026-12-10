@@ -1,4 +1,8 @@
-//! Syntax error type shared by the lexer-adjacent public entry points.
+//! Error types shared by the public entry points.
+//!
+//! [`ParseError`] is the syntax error of the lexer/parser.  [`DorisError`] is
+//! the common identity it shares with [`crate::sql::RewriteError`], so a caller
+//! can keep either behind one `Box<dyn DorisError>` at its boundary.
 
 use std::error::Error;
 use std::fmt;
@@ -55,3 +59,32 @@ impl fmt::Display for ParseError {
 }
 
 impl Error for ParseError {}
+
+/// Common identity of every error returned by this crate.
+///
+/// Both [`ParseError`] (syntax errors from parsing) and
+/// [`crate::sql::RewriteError`] (rewrite failures) implement this trait, so
+/// application code can keep one error type at its boundary instead of matching
+/// on every concrete type it calls through:
+///
+/// ```
+/// use doris_parser::{parse, DorisError};
+///
+/// fn validate(sql: &str) -> Result<(), Box<dyn DorisError>> {
+///     parse(sql).map_err(|error| Box::new(error) as Box<dyn DorisError>)?;
+///     Ok(())
+/// }
+///
+/// let error = validate("select").expect_err("invalid SQL");
+/// assert!(error.to_string().starts_with("syntax error at"));
+/// ```
+///
+/// The trait adds no methods: it only names the family.  `Display`,
+/// [`Error::source`] and the concrete variants stay exactly what their own
+/// types document, so downcasting a `Box<dyn DorisError>` (via `downcast_ref`)
+/// keeps working.  Functions that rewrite SQL prefer their dedicated
+/// [`crate::sql::RewriteError`], which is more precise than the boxed trait
+/// object; see the [`crate::sql`] module docs for that side.
+pub trait DorisError: std::error::Error {}
+
+impl DorisError for ParseError {}

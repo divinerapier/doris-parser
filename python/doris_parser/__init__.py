@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from .errors import DorisError
 from .lexer import LexError, Lexer
 from .parser import ParseError, Parser
 from .tables import Tables
@@ -35,6 +36,7 @@ from .tree import Node, Token
 
 __version__ = "0.1.0"
 __all__ = [
+    "DorisError",
     "LexError",
     "Lexer",
     "Node",
@@ -67,7 +69,7 @@ def tokenize(
     sql: str,
     *,
     no_backslash_escapes: bool = False,
-    case_insensitive: bool = True,
+    case_sensitive: bool = False,
     include_hidden: bool = True,
 ) -> list[Token]:
     """Tokenize ``sql``.
@@ -79,7 +81,7 @@ def tokenize(
         sql,
         tables(),
         no_backslash_escapes=no_backslash_escapes,
-        case_insensitive=case_insensitive,
+        case_sensitive=case_sensitive,
     )
     toks = lx.tokenize()
     if include_hidden:
@@ -93,7 +95,7 @@ def parse(
     *,
     ansi_sql_syntax: bool = False,
     no_backslash_escapes: bool = False,
-    case_insensitive: bool = True,
+    case_sensitive: bool = False,
     max_steps: Optional[int] = None,
 ) -> Node:
     """Parse ``sql`` with an explicit entry rule.
@@ -107,7 +109,7 @@ def parse(
         sql,
         t,
         no_backslash_escapes=no_backslash_escapes,
-        case_insensitive=case_insensitive,
+        case_sensitive=case_sensitive,
     ).tokenize()
     parser = Parser(t, toks, ansi_sql_syntax=ansi_sql_syntax, max_steps=max_steps)
     return parser.parse(rule)

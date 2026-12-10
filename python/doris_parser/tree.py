@@ -104,7 +104,11 @@ class Node:
         ``include_alt=False`` prints rule names only, which is what ANTLR's
         ``toStringTree`` produces; it is used by the tree parity checker.
         """
-        head = self.rule if (not include_alt or not self.alt) else f"{self.rule}:{self.alt}"
+        head = (
+            self.rule
+            if (not include_alt or not self.alt)
+            else f"{self.rule}:{self.alt}"
+        )
         parts = [head]
         for c in self.children:
             if isinstance(c, Token):

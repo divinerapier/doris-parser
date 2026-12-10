@@ -11,6 +11,42 @@ import (
 // parser rule that does not exist in the generated tables.
 var ErrUnknownRule = errors.New("unknown parser rule")
 
+// DorisError is the marker interface implemented by the syntax errors this
+// package reports, so that callers can recognise "a Doris parser error" without
+// knowing the concrete type:
+//
+//	var derr dorisparser.DorisError
+//	if errors.As(err, &derr) {
+//		// a *dorisparser.ParseError, or a *sql.RewriteError from the
+//		// high-level package, which implements the same marker
+//	}
+//
+// The interface is structural: the high-level package's *sql.RewriteError also
+// satisfies it, so [IsDorisError] covers parse failures and rewrite failures
+// alike, wrapped ones included.
+type DorisError interface {
+	error
+
+	// DorisError is a marker method; it carries no information.
+	DorisError()
+}
+
+// IsDorisError reports whether err is a Doris parser error: a *[ParseError], or
+// any error - including a *sql.RewriteError or a wrapper around either - that
+// implements the [DorisError] marker interface.  A nil err is never a Doris
+// error.
+//
+// An unknown entry rule is a configuration mistake rather than a syntax error:
+// it wraps [ErrUnknownRule] and is matched with errors.Is, not with this
+// predicate.
+func IsDorisError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var target DorisError
+	return errors.As(err, &target)
+}
+
 // ParseError describes a syntax error.
 //
 // Line, Column and Offset locate the furthest token the parser managed to
@@ -75,6 +111,13 @@ func (e *ParseError) Error() string {
 	}
 	return b.String()
 }
+
+// DorisError implements [DorisError], marking every *[ParseError] as a Doris
+// parser error so that [IsDorisError] and errors.As can recognise it.
+func (e *ParseError) DorisError() {}
+
+// Compile-time proof that *ParseError carries the marker.
+var _ DorisError = (*ParseError)(nil)
 
 // quoteText renders s exactly the way Python's repr does, so that error
 // messages are identical in both runtimes.  Python picks double quotes when the

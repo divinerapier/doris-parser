@@ -10,6 +10,15 @@
 高级层**只依赖**底层公开 API；底层行为与现有测试完全不变。
 本文件是三层实现（Python 为参考实现，Go/Rust 为移植）的契约，任何行为差异都算缺陷。
 
+Python 的高层实现是一个按职责拆分的包（`doris_parser/sql/`：`options`、`internal`、
+`nodes`、`statement`、`expression`、`entry`、`split`、`hints`、`rewrite`、`format`），
+门面 `doris_parser/sql/__init__.py` 的文档就是 API 索引。设计取舍与后续贡献规则见
+[`docs/api-review.md`](api-review.md)。
+
+公共约定：布尔选项用肯定极性（`case_sensitive`，默认 `false`）；所有库错误都
+继承/实现 `DorisError`；hint 的赋值用命名类型 `HintAssignment`（`key`/`value`）；
+同一能力在三语言中同名、同参数顺序、同语义。
+
 ## 1. 选项
 
 ```
@@ -203,7 +212,7 @@ hint 是**文本级**能力：只用 lexer，不要求 SQL 可解析；因此对
 | --- | --- | --- | --- |
 | 读取全部 hint | `hints(text, options=None) -> list[Hint]` | `Hints(text string, opts *Options) []Hint` | `hints(text: &str, opts: &Options) -> Vec<Hint>` |
 | 按键取值 | `hint_value(text, key, options=None) -> str \| None` | `HintValue(text, key string, opts *Options) (string, bool)` | `hint_value(text: &str, key: &str, opts: &Options) -> Option<String>` |
-| 设置/替换一条 hint | `set_hint(text, name, args=None, options=None) -> str` | `SetHint(text, name, args string, opts *Options) string` | `set_hint(text: &str, name: &str, args: Option<&str>, opts: &Options) -> String` |
+| 设置/替换一条 hint | `set_hint(text, name, args=None, options=None) -> str` | `SetHint(text, name string, args *string, opts *Options) string`（`nil` = 无括号，`&""` = `NAME()`） | `set_hint(text: &str, name: &str, args: Option<&str>, opts: &Options) -> String` |
 | 设置 kv 赋值 | `set_hint_value(text, key, value, hint_name="SET_VAR", options=None) -> str` | `SetHintValue(text, key, value, hintName string, opts *Options) string` | `set_hint_value(text, key, value, hint_name: &str, opts) -> String` |
 | 删除按键/按名 | `remove_hint(text, key, options=None) -> str` | `RemoveHint(text, key string, opts *Options) string` | `remove_hint(text, key, opts) -> String` |
 | 清空全部 hint | `clear_hints(text, options=None) -> str` | `ClearHints(text string, opts *Options) string` | `clear_hints(text, opts) -> String` |

@@ -1,59 +1,23 @@
-//! Statement and expression views over the low-level parse tree.
+//! The statement model: one [`Statement`] per parsed statement.
 //!
-//! Everything here is derived from [`Node`] navigation: the same rules that
-//! `python/doris_parser/sql.py` implements, so the three language bindings agree
-//! statement for statement.
+//! A `Statement` answers the questions an application usually has about a
+//! statement: which kind and category it is, where its clauses are, and
+//! whether it reads or writes tables.  Relations live in
+//! [`super::relations`], SELECT-list items and expressions in
+//! [`super::expression`]; this module owns the statement itself, its
+//! kind/category classification and its clause/flag accessors.
+//!
+//! The classification rules are the same ones `python/doris_parser/sql.py`
+//! implements, so the three language bindings agree statement for statement.
 
+use super::expression::{compute_columns, ColumnRef};
 use super::format::format_sql;
 use super::hint::{hints, Hint};
 use super::json::Json;
-use super::node::{Child, Node};
+use super::node::Node;
+use super::relations::{compute_input_tables, compute_output_tables, compute_tables, TableRef};
 use super::text::unquote;
 use super::Options;
-
-/// Statement kinds whose `name`/`table` labels do not denote a table.
-const NON_TABLE_KINDS: [&str; 12] = [
-    "Database",
-    "Catalog",
-    "Role",
-    "Policy",
-    "Job",
-    "Function",
-    "Resource",
-    "Repository",
-    "Integration",
-    "Stage",
-    "Branch",
-    "Cluster",
-];
-
-/// One relation of the FROM/JOIN list (or of the whole query).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TableRef {
-    /// `table`, `table_function`, `subquery`, `relation_list` or `unnest`.
-    pub kind: String,
-    /// Catalog part of a `table` relation.
-    pub catalog: Option<String>,
-    /// Database part of a `table` relation.
-    pub database: Option<String>,
-    /// Relation name (`None` for subqueries, relation lists and unnest).
-    pub name: Option<String>,
-    /// Table alias, without the leading `AS` and without quotes.
-    pub alias: Option<String>,
-    /// The exact source text of the `relationPrimary` node.
-    pub text: String,
-}
-
-/// One item of a SELECT list.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct ColumnRef {
-    /// The alias when present, otherwise the expression text.
-    pub name: String,
-    /// The `AS` alias, unquoted.
-    pub alias: Option<String>,
-    /// The exact source text of the whole `namedExpression`.
-    pub text: String,
-}
 
 /// A semantic view of one statement.
 ///
@@ -158,21 +122,7 @@ impl Statement {
             ("category".to_string(), Json::String(self.category.clone())),
             (
                 "tables".to_string(),
-                Json::Array(
-                    self.tables
-                        .iter()
-                        .map(|table| {
-                            Json::Object(vec![
-                                ("kind".to_string(), Json::String(table.kind.clone())),
-                                ("catalog".to_string(), optional_text(&table.catalog)),
-                                ("database".to_string(), optional_text(&table.database)),
-                                ("name".to_string(), optional_text(&table.name)),
-                                ("alias".to_string(), optional_text(&table.alias)),
-                                ("text".to_string(), Json::String(table.text.clone())),
-                            ])
-                        })
-                        .collect(),
-                ),
+                Json::Array(self.tables.iter().map(|table| table.to_dict()).collect()),
             ),
             (
                 "ctes".to_string(),
@@ -180,18 +130,7 @@ impl Statement {
             ),
             (
                 "columns".to_string(),
-                Json::Array(
-                    self.columns
-                        .iter()
-                        .map(|column| {
-                            Json::Object(vec![
-                                ("name".to_string(), Json::String(column.name.clone())),
-                                ("alias".to_string(), optional_text(&column.alias)),
-                                ("text".to_string(), Json::String(column.text.clone())),
-                            ])
-                        })
-                        .collect(),
-                ),
+                Json::Array(self.columns.iter().map(|column| column.to_dict()).collect()),
             ),
             ("node".to_string(), self.node.to_dict()),
         ])
@@ -208,97 +147,11 @@ impl Statement {
     }
 }
 
-/// A semantic view of a standalone expression.
-#[derive(Debug, Clone)]
-pub struct Expression {
-    /// Outermost column references, in document order (not de-duplicated).
-    pub columns: Vec<String>,
-    /// The exact source text of the expression.
-    pub sql: String,
-    /// The navigable wrapper around the `expression` node.
-    pub node: Node,
-}
-
-impl Expression {
-    pub(crate) fn new(node: Node) -> Expression {
-        let sql = node.text();
-        let columns = collect_columns(&node);
-        Expression { columns, sql, node }
-    }
-
-    /// Whether `name` equals the expression root's rule name or alt label.
-    pub fn is_kind(&self, name: &str) -> bool {
-        self.node.is_kind(name)
-    }
-
-    /// The first node matching a rule name or alternative label.
-    pub fn find(&self, name: &str) -> Option<Node> {
-        self.node.find(name)
-    }
-
-    /// Every node matching a rule name or alternative label.
-    pub fn find_all(&self, name: &str) -> Vec<Node> {
-        self.node.find_all(name)
-    }
-
-    /// Pre-order traversal of the expression subtree.
-    pub fn walk(&self) -> Vec<Node> {
-        self.node.walk()
-    }
-
-    /// Alias of [`Expression::walk`], mirroring sqlglot's `dfs()` spelling.
-    pub fn dfs(&self) -> Vec<Node> {
-        self.node.walk()
-    }
-
-    /// The parent chain of the expression root (always empty).
-    pub fn ancestors(&self) -> Vec<Node> {
-        self.node.ancestors()
-    }
-
-    /// The direct child attached to an element label of the expression root.
-    pub fn arg(&self, label: &str) -> Option<Child> {
-        self.node.arg(label)
-    }
-
-    /// Every direct child attached to an element label of the expression root.
-    pub fn args(&self, label: &str) -> Vec<Child> {
-        self.node.args(label)
-    }
-
-    /// The documented `to_dict()` shape, as a JSON value.
-    pub fn to_dict(&self) -> Json {
-        Json::Object(vec![
-            (
-                "columns".to_string(),
-                Json::Array(self.columns.iter().cloned().map(Json::String).collect()),
-            ),
-            ("node".to_string(), self.node.to_dict()),
-        ])
-    }
-
-    /// The `to_dict()` shape rendered as compact JSON.
-    pub fn to_json(&self) -> String {
-        self.to_dict().to_json()
-    }
-
-    /// The `to_dict()` shape rendered with `indent` spaces per nesting level.
-    pub fn to_json_pretty(&self, indent: usize) -> String {
-        self.to_dict().to_json_pretty(indent)
-    }
-}
-
-fn optional_text(value: &Option<String>) -> Json {
-    match value {
-        Some(text) => Json::String(text.clone()),
-        None => Json::Null,
-    }
-}
-
 // ---------------------------------------------------------------------------
-// semantic helpers
+// kind and category classification
 // ---------------------------------------------------------------------------
 
+/// The most specific alternative label on the statement spine.
 fn compute_kind(node: &Node) -> String {
     let kind = node.alt().unwrap_or("");
     if kind != "statementBaseAlias" {
@@ -367,6 +220,7 @@ fn cte_category_by_kind(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// The normalised category group of one statement.
 fn compute_category(sql: &str, kind: &str) -> String {
     let keyword = first_keyword(sql);
     if keyword == "EXPLAIN" {
@@ -379,6 +233,7 @@ fn compute_category(sql: &str, kind: &str) -> String {
     category_by_keyword(&keyword).to_string()
 }
 
+/// The category group of a leading statement keyword.
 fn category_by_keyword(keyword: &str) -> &'static str {
     match keyword {
         "SELECT" | "WITH" | "(" => "SELECT",
@@ -413,309 +268,11 @@ fn category_by_keyword(keyword: &str) -> &'static str {
     }
 }
 
-fn compute_tables(node: &Node) -> Vec<TableRef> {
-    let mut out = Vec::new();
-    for relation in node.find_all("relationPrimary") {
-        let alias = relation_alias(&relation);
-        let text = relation.text();
-        match relation.alt() {
-            Some("tableName") => {
-                let parts: Vec<String> = relation
-                    .nodes()
-                    .into_iter()
-                    .find(|child| child.kind() == "multipartIdentifier")
-                    .map(|identifier| {
-                        identifier
-                            .nodes()
-                            .into_iter()
-                            .filter(|child| child.kind() == "errorCapturingIdentifier")
-                            .map(|child| unquote(&child.text()))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let mut table = TableRef {
-                    kind: "table".to_string(),
-                    text,
-                    ..TableRef::default()
-                };
-                match parts.len() {
-                    0 => {}
-                    1 => table.name = Some(parts[0].clone()),
-                    2 => {
-                        table.database = Some(parts[0].clone());
-                        table.name = Some(parts[1].clone());
-                    }
-                    len => {
-                        table.catalog = Some(parts[len - 3].clone());
-                        table.database = Some(parts[len - 2].clone());
-                        table.name = Some(parts[len - 1].clone());
-                    }
-                }
-                table.alias = alias;
-                out.push(table);
-            }
-            Some("tableValuedFunction") => {
-                let name = relation
-                    .nodes()
-                    .into_iter()
-                    .find(|child| child.kind() == "identifier")
-                    .map(|child| unquote(&child.text()));
-                out.push(TableRef {
-                    kind: "table_function".to_string(),
-                    catalog: None,
-                    database: None,
-                    name,
-                    alias,
-                    text,
-                });
-            }
-            Some("aliasedQuery") => out.push(TableRef {
-                kind: "subquery".to_string(),
-                catalog: None,
-                database: None,
-                name: None,
-                alias,
-                text,
-            }),
-            Some("relationList") => out.push(TableRef {
-                kind: "relation_list".to_string(),
-                catalog: None,
-                database: None,
-                name: None,
-                alias: None,
-                text,
-            }),
-            Some("unnestFunction") => out.push(TableRef {
-                kind: "unnest".to_string(),
-                catalog: None,
-                database: None,
-                name: None,
-                alias,
-                text,
-            }),
-            _ => {}
-        }
-    }
-    out
-}
+// ---------------------------------------------------------------------------
+// CTEs and clauses
+// ---------------------------------------------------------------------------
 
-fn relation_alias(relation: &Node) -> Option<String> {
-    let alias = relation
-        .nodes()
-        .into_iter()
-        .find(|child| child.kind() == "tableAlias")?;
-    let text = alias.text();
-    let text = text.trim();
-    let text = strip_as_prefix(text).trim();
-    if text.is_empty() {
-        None
-    } else {
-        Some(unquote(text))
-    }
-}
-
-/// Strip a case-insensitive leading `AS `.
-fn strip_as_prefix(text: &str) -> &str {
-    let bytes = text.as_bytes();
-    if bytes.len() >= 3
-        && bytes[0].eq_ignore_ascii_case(&b'A')
-        && bytes[1].eq_ignore_ascii_case(&b'S')
-        && bytes[2] == b' '
-    {
-        return &text[3..];
-    }
-    text
-}
-
-/// De-duplication key of an input table: `(kind, catalog, database, name)`.
-type TableKey = (String, Option<String>, Option<String>, Option<String>);
-
-/// Build a `table` reference from the parts of a multipart identifier.
-fn table_from_parts(parts: &[String], alias: Option<String>, text: String) -> TableRef {
-    let mut table = TableRef {
-        kind: "table".to_string(),
-        text,
-        ..TableRef::default()
-    };
-    match parts.len() {
-        0 => {}
-        1 => table.name = Some(parts[0].clone()),
-        2 => {
-            table.database = Some(parts[0].clone());
-            table.name = Some(parts[1].clone());
-        }
-        len => {
-            table.catalog = Some(parts[len - 3].clone());
-            table.database = Some(parts[len - 2].clone());
-            table.name = Some(parts[len - 1].clone());
-        }
-    }
-    table.alias = alias;
-    table
-}
-
-/// The rule node carrying the statement's own element labels.
-fn statement_spine(node: &Node) -> Node {
-    if node.alt() != Some("statementBaseAlias") {
-        return node.clone();
-    }
-    let Some(base) = node
-        .nodes()
-        .into_iter()
-        .find(|child| child.kind() == "statementBase")
-    else {
-        return node.clone();
-    };
-    if base.alt().unwrap_or("").ends_with("Alias") {
-        return base
-            .nodes()
-            .into_iter()
-            .find(|child| child.alt().is_some())
-            .unwrap_or(base);
-    }
-    base
-}
-
-/// The table referenced by the first of `labels` attached to `spine`.
-fn label_table(spine: &Node, labels: &[&str]) -> Option<TableRef> {
-    for label in labels {
-        let Some(Child::Node(child)) = spine.arg(label) else {
-            continue;
-        };
-        let kind = child.kind();
-        if kind != "multipartIdentifier" && kind != "identifier" {
-            continue;
-        }
-        let parts: Vec<String> = if kind == "identifier" {
-            child.text().split('.').map(unquote).collect()
-        } else {
-            child
-                .nodes()
-                .into_iter()
-                .filter(|part| part.kind() == "errorCapturingIdentifier")
-                .map(|part| unquote(&part.text()))
-                .collect()
-        };
-        return Some(table_from_parts(&parts, None, child.text()));
-    }
-    None
-}
-
-/// The first `multipartIdentifier` outside a `relationPrimary`.
-///
-/// `DESC <table>`, `ANALYZE TABLE <table>` and `TRUNCATE <table>` carry their
-/// target without a rule label, so the statement spine is scanned instead.
-fn bare_identifier(node: &Node) -> Option<TableRef> {
-    for candidate in node.walk() {
-        if candidate.kind() != "multipartIdentifier" {
-            continue;
-        }
-        if candidate
-            .ancestors()
-            .iter()
-            .any(|ancestor| ancestor.kind() == "relationPrimary")
-        {
-            continue;
-        }
-        let parts: Vec<String> = candidate
-            .nodes()
-            .into_iter()
-            .filter(|part| part.kind() == "errorCapturingIdentifier")
-            .map(|part| unquote(&part.text()))
-            .collect();
-        return Some(table_from_parts(&parts, None, candidate.text()));
-    }
-    None
-}
-
-fn compute_output_tables(node: &Node, kind: &str, category: &str) -> Vec<TableRef> {
-    // `createRole`, `dropDatabase`, `createCatalog`, ... name something that is
-    // not a table.
-    if NON_TABLE_KINDS.iter().any(|word| kind.contains(word)) {
-        return Vec::new();
-    }
-    if kind == "load" {
-        for candidate in node.walk() {
-            if candidate.kind() != "dataDesc" {
-                continue;
-            }
-            if let Some(table) = label_table(&candidate, &["targetTableName"]) {
-                return vec![table];
-            }
-        }
-        return Vec::new();
-    }
-    let spine = statement_spine(node);
-    let table = match category {
-        "INSERT" | "UPDATE" | "DELETE" => label_table(&spine, &["tableName"]),
-        "MERGE" => label_table(&spine, &["targetTable"]),
-        "CREATE" => label_table(&spine, &["name", "mvName"]),
-        "ALTER" | "DROP" => label_table(&spine, &["tableName", "table", "name"]),
-        "TRUNCATE" | "COPY" => {
-            label_table(&spine, &["name", "tableName", "table"]).or_else(|| bare_identifier(node))
-        }
-        _ => None,
-    };
-    table.into_iter().collect()
-}
-
-fn compute_input_tables(
-    node: &Node,
-    category: &str,
-    tables: &[TableRef],
-    outputs: &[TableRef],
-) -> Vec<TableRef> {
-    let mut out: Vec<TableRef> = Vec::new();
-    let mut seen: Vec<TableKey> = Vec::new();
-    let output_texts: Vec<&str> = outputs.iter().map(|table| table.text.as_str()).collect();
-    let mut add = |table: Option<TableRef>, out: &mut Vec<TableRef>| {
-        let Some(table) = table else {
-            return;
-        };
-        if output_texts.contains(&table.text.as_str()) {
-            return;
-        }
-        let key = (
-            table.kind.clone(),
-            table.catalog.clone(),
-            table.database.clone(),
-            table.name.clone(),
-        );
-        if seen.contains(&key) {
-            return;
-        }
-        seen.push(key);
-        out.push(table);
-    };
-    for table in tables {
-        add(Some(table.clone()), &mut out);
-    }
-    let spine = statement_spine(node);
-    for candidate in node.walk() {
-        if candidate.kind() == "dataDesc" {
-            let source = label_table(&candidate, &["sourceTableName"]);
-            add(source, &mut out);
-        }
-    }
-    add(
-        label_table(
-            &spine,
-            &["existedTable", "baseTable", "source", "srcRelation"],
-        ),
-        &mut out,
-    );
-    if matches!(category, "EXPORT" | "DESCRIBE" | "SHOW" | "ANALYZE") {
-        let labeled = label_table(&spine, &["tableName", "table", "name", "mvName"]);
-        let labeled_missing = labeled.is_none();
-        add(labeled, &mut out);
-        if labeled_missing && matches!(category, "DESCRIBE" | "ANALYZE") {
-            let bare = bare_identifier(node);
-            add(bare, &mut out);
-        }
-    }
-    out
-}
-
+/// The CTE names of the statement, in document order.
 fn compute_ctes(node: &Node) -> Vec<String> {
     let mut names = Vec::new();
     for cte in node.find_all("cte") {
@@ -735,100 +292,7 @@ fn compute_ctes(node: &Node) -> Vec<String> {
     names
 }
 
-fn compute_columns(node: &Node) -> Vec<ColumnRef> {
-    let select_clauses = node.find_all("selectClause");
-    if select_clauses.is_empty() {
-        return Vec::new();
-    }
-    // Only the outermost query's select list: a CTE or a subquery has a deeper
-    // `selectClause`.  Every clause at that depth is used so that
-    // `SELECT ... UNION SELECT ...` reports both sides.
-    let depths: Vec<(usize, Node)> = select_clauses
-        .into_iter()
-        .map(|clause| (clause.ancestors().len(), clause))
-        .collect();
-    let min_depth = depths.iter().map(|(depth, _)| *depth).min().unwrap_or(0);
-    let chosen: std::collections::HashSet<(usize, usize)> = depths
-        .iter()
-        .filter(|(depth, _)| *depth == min_depth)
-        .map(|(_, clause)| (clause.start(), clause.end()))
-        .collect();
-    // A scalar subquery or a `* except (...)` list nests its own
-    // namedExpression; only top-level items of the chosen clauses count.
-    let mut named_nodes = Vec::new();
-    for named in node.find_all("namedExpression") {
-        if named
-            .ancestors()
-            .iter()
-            .any(|ancestor| ancestor.kind() == "namedExpression")
-        {
-            continue;
-        }
-        let owner = named
-            .ancestors()
-            .into_iter()
-            .find(|ancestor| ancestor.kind() == "selectClause");
-        match owner {
-            Some(clause) if chosen.contains(&(clause.start(), clause.end())) => {
-                named_nodes.push(named)
-            }
-            _ => {}
-        }
-    }
-    let mut out = Vec::with_capacity(named_nodes.len());
-    for named in named_nodes {
-        let alias_child = named
-            .nodes()
-            .into_iter()
-            .find(|child| child.kind() == "identifierOrText");
-        let expression_child = named
-            .nodes()
-            .into_iter()
-            .find(|child| child.kind() == "expression");
-        let alias = alias_child.map(|child| unquote(&child.text()));
-        let name = match &alias {
-            Some(alias) => alias.clone(),
-            None => match &expression_child {
-                Some(expression) => expression.text().trim().to_string(),
-                None => named.text().trim().to_string(),
-            },
-        };
-        out.push(ColumnRef {
-            name,
-            alias,
-            text: named.text(),
-        });
-    }
-    out
-}
-
+/// The text of the first node of `kind`, when the statement has one.
 fn clause_text(node: &Node, kind: &str) -> Option<String> {
     node.find(kind).map(|clause| clause.text())
-}
-
-fn collect_columns(node: &Node) -> Vec<String> {
-    // The grammar represents `a.k` as `primaryExpression:dereference` around
-    // `primaryExpression:columnReference` nodes, so only the outermost
-    // dereference/columnReference of a chain is reported.
-    let mut out = Vec::new();
-    for candidate in node.walk() {
-        if candidate.kind() != "primaryExpression" {
-            continue;
-        }
-        if !matches!(
-            candidate.alt(),
-            Some("columnReference") | Some("dereference")
-        ) {
-            continue;
-        }
-        if let Some(parent) = candidate.parent() {
-            if parent.kind() == "primaryExpression"
-                && matches!(parent.alt(), Some("columnReference") | Some("dereference"))
-            {
-                continue;
-            }
-        }
-        out.push(candidate.text());
-    }
-    out
 }

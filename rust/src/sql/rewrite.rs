@@ -64,6 +64,8 @@ impl std::error::Error for RewriteError {
     }
 }
 
+impl crate::DorisError for RewriteError {}
+
 impl From<ParseError> for RewriteError {
     fn from(error: ParseError) -> RewriteError {
         RewriteError::Parse(error)

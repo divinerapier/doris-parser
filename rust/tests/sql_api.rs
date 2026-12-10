@@ -15,6 +15,7 @@ use doris_parser::sql::{
     remove_hint, rewrite_limit, rewrite_select, rewrite_where, set_hint, set_hint_value, split_sql,
     Child, Json, Node, Options, RewriteError, Statement, TableRef,
 };
+use doris_parser::DorisError;
 
 // ---------------------------------------------------------------------------
 // the shared escape codec (tools/doris_grammar/encoding.py)
@@ -1241,7 +1242,7 @@ fn hints_read() {
     let assignments = parsed[0]
         .assignments
         .iter()
-        .map(|(key, value)| (key.as_str(), value.as_deref()))
+        .map(|assignment| (assignment.key.as_str(), assignment.value.as_deref()))
         .collect::<Vec<_>>();
     assert_eq!(assignments, vec![("a", Some("1")), ("b", Some("2"))]);
     assert!(parsed[1].assignments.is_empty());
@@ -1616,6 +1617,26 @@ fn rewrite_errors() {
         assert!(rewrite_where("show tables", Some(&["k > 0"][..]), None, false, &opts).is_err());
         assert!(rewrite_limit("select 1", -1, None, "set", false, &opts).is_err());
     });
+}
+
+#[test]
+fn error_identity_is_shared() {
+    // Both error families implement the common trait, and boxing does not
+    // change their own Display/source behaviour.
+    let parse_error = parse_one("select", &Options::default()).expect_err("must fail");
+    let boxed: Box<dyn DorisError> = Box::new(parse_error.clone());
+    assert_eq!(boxed.to_string(), parse_error.to_string());
+
+    let rewrite_error = rewrite_limit("show tables", 1, None, "set", false, &Options::default())
+        .expect_err("must fail");
+    let boxed: Box<dyn DorisError> = Box::new(rewrite_error.clone());
+    assert_eq!(boxed.to_string(), rewrite_error.to_string());
+
+    // A RewriteError::Parse keeps the parse error as its source().
+    let invalid = rewrite_limit("select from", 1, None, "set", false, &Options::default())
+        .expect_err("must fail");
+    let source = std::error::Error::source(&invalid).expect("source");
+    assert!(source.to_string().contains("syntax error"));
 }
 
 #[test]
