@@ -8,8 +8,9 @@
 
 | 层 | Python | Go | Rust |
 | --- | --- | --- | --- |
-| 底层 raw | `doris_parser`（147 行入口 + lexer 216 / parser 441 / tree 145 / tables 213） | 根包 `dorisparser`（api 117 / errors 118 / lexer 299 / parser 599 / tree 261 / tables 73） | crate 根（lib 121 / error 57 / lexer 278 / parser 578 / tree 304 / tables 183） |
+| 底层 raw | `doris_parser`（入口 149 + errors 23 / lexer 229 / parser 467 / tree 149 / tables 215 / raw 83） | 根包 `dorisparser`（api 157 / errors 161 / lexer 299 / parser 599 / tree 274 / tables 73） | crate 根（lib 138 / error 178 / lexer 278 / parser 578 / tree 304 / tables 183） |
 | 高层 | **单文件 `sql.py` 1522 行**（选项、节点、语句、表达式、切分、hint、重写、格式化混在一起） | `go/sql`（4,748 行，按职责分文件） | `rust/src/sql`（7 文件 3,271 行，按职责） |
+| 高层现状（本轮后） | `doris_parser/sql/` 13 模块 2,128 行 | `go/sql` 12 文件 5,636 行（其中测试 2,106 行） | `rust/src/sql` 13 文件 3,860 行（测试另在 `rust/tests` 2,676 行） |
 
 高层能力面已经较大：解析、语句语义、导航、切分、格式化、hint CRUD、三类重写、错误类型。Go/Rust 已按职责分文件，Python 仍是单文件；三语言在“同一概念的表达”上出现了几处分叉。
 
@@ -52,15 +53,17 @@
 | `internal` | 内部公共管道（tokenize / 解析单规则 / 文本小工具），不对外 | — |
 | `nodes` | 可导航节点 | `SqlNode` |
 | `statement` | 语句语义（类别、分支、读写表、CTE、列、子句与标志） | `Statement`、`TableRef`、`ColumnRef` |
+| `query` | 查询块视图（语句**自身**拥有的子句、子查询），供 `Statement` 与重写共用 | `Query` |
 | `expression` | 表达式视图 | `Expression` |
 | `entry` | 入口 | `parse`、`parse_one`、`parse_expression` |
 | `split` | 切分 | `split_sql` |
 | `hints` | hint 文本级 CRUD | `Hint`、`HintAssignment` 与 7 个函数 |
-| `rewrite` | 三类重写 | `RewriteError` 与 `rewrite_limit/select/where` |
+| `rewrite` | 三类重写的一次性实现（文本级 span 拼接） | `RewriteError` 与 `rewrite_limit/select/where` |
+| `rewriter` | 分阶段构建器（一次解析、多次改写），复用 `rewrite` 的 planner | `Rewriter` 与 `SelectStage`/`WhereStage`/`LimitStage` |
 | `format` | 轻量格式化 | `format_sql` |
 
-- 门面 `doris_parser/sql/__init__.py` 的模块文档就是 **API 索引**（按关注点分组），`__all__` 就是公开契约清单（24 个名字），外部引用路径不变（`doris_parser.sql.*`）。
-- 依赖方向单向：`entry → statement → {nodes, hints, format} → internal → 底层`；`rewrite → entry`；无环、无反向依赖（`internal` 不 import 任何兄弟模块的公开面）。
+- 门面 `doris_parser/sql/__init__.py` 的模块文档就是 **API 索引**（按关注点分组），`__all__` 就是公开契约清单（30 个名字），外部引用路径不变（`doris_parser.sql.*`）。
+- 依赖方向单向：`entry → statement → {query, nodes, hints, format} → internal → 底层`；`rewrite → {entry, query}`；`rewriter → {rewrite, query}`；无环、无反向依赖（`internal` 不 import 任何兄弟模块的公开面）。
 - 打包修正：`pyproject.toml` 的子包列表补上 `doris_parser.sql`，否则安装后模块缺失。
 
 ### 2.6 重复状态（内聚性）
@@ -93,10 +96,11 @@
 ## 5. 验证
 
 ```bash
-make test                                      # Python 2,136 / Go 全绿 / Rust 12+1+37+15
+make test                                      # Python 2,199 + 9 / Go 全绿 / Rust 13+1+20+3+37+18
 make test-api                                  # 八类语料：api 296、split 38、hint 44、
                                                # expressions 41、tree 41、format 24、
                                                # errors 25、rewrite 64（三语言逐字段一致）
+make examples                                  # 三个语言的示例程序输出逐字节一致
 make test-official-all                         # FE 层 2,252 条完整语法树 + 回归层 67,732 条摘要树
 gofmt -l ./go ; go vet ./...                   # 干净
 cargo fmt --check ; cargo clippy --all-targets -- -D warnings   # 干净
@@ -105,3 +109,12 @@ cargo fmt --check ; cargo clippy --all-targets -- -D warnings   # 干净
 实测结果：FE 层 Python/Go/Rust 各 2,252/2,252，回归层各 67,732/67,732，三方不一致 0。
 
 重构后公开 API 路径与语义不变：`doris_parser.sql.*`、`dorisparser.*`、`doris_parser::sql::*` 均保持可用。
+
+## 6. 本轮新增的两个契约（Query 与分阶段构建器）
+
+重构之后补上的两处设计，仍属“存量能力单一表达”，不新增解析能力：
+
+1. **`Query`（查询块视图）**：解析树是扁平的，同一个 `whereClause` 可能在多个查询块里出现；`Statement.where` 只报告“语句自身拥有”的那一个，`query.subqueries()` 才能拿到内层。所有权规则写在 `docs/high-level-api.md` §4.2，三语言共用同一判定（子句种类决定宿主、跨作用域屏障放弃候选、最浅宿主胜出）。它同时消除了 `rewrite_where` 与 `Statement.where` 之间“改的和报的不是同一个子句”的隐性分歧。
+2. **分阶段构建器**：`rewrite(text).select().allow(...).where().deny(...).limit(100).set().sql()` 一次解析完成多次改写，结果与顺序调用三个一次性函数**逐字节相同**（三语言各有测试），插入位置按语法顺序而非调用顺序。阶段类型即语法约束（`Select()` 只给 `Allow`/`Deny`），重复调用同一阶段是 `RewriteError` 而不是二次编辑。
+
+两条的验收方式一致：语义测试在 `python/tests/test_query_and_rewriter.py`（28 个用例函数 / 60 例）、`go/sql/query_test.go`（20）、`rust/tests/query_and_rewriter.rs`（20），README 片段另有 `rust/tests/readme_snippets.rs` 与 Python 的同名测试保证示例不腐化。

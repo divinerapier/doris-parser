@@ -27,8 +27,14 @@ Hints
     :func:`remove_hint`, :func:`clear_hints` — text level, so they work on
     SQL that does not parse.
 Rewriting
-    :func:`rewrite_limit`, :func:`rewrite_select`, :func:`rewrite_where` —
-    span splices that keep everything else byte-identical.
+    :func:`rewrite` — a staged builder over one parse
+    (``rewrite(text).select().allow(...).where().deny(...).sql()``), plus the
+    one-shot :func:`rewrite_limit`, :func:`rewrite_select`,
+    :func:`rewrite_where`.  All are span splices that keep everything else
+    byte-identical.
+Query blocks
+    :class:`Query` — which clause the statement itself owns, and its
+    subqueries.
 Errors
     :class:`DorisError` is the base of every library error;
     :class:`RewriteError` is specific to rewriting and
@@ -59,7 +65,9 @@ from .hints import (
 )
 from .nodes import SqlNode
 from .options import Options
+from .query import Query
 from .rewrite import RewriteError, rewrite_limit, rewrite_select, rewrite_where
+from .rewriter import LimitStage, Rewriter, SelectStage, WhereStage, rewrite
 from .split import split_sql
 from .statement import ColumnRef, Statement, TableRef
 
@@ -69,8 +77,12 @@ __all__ = [
     "Expression",
     "Hint",
     "HintAssignment",
+    "LimitStage",
     "Options",
+    "Query",
     "RewriteError",
+    "Rewriter",
+    "SelectStage",
     "SqlNode",
     "Statement",
     "TableRef",
@@ -82,10 +94,12 @@ __all__ = [
     "parse_expression",
     "parse_one",
     "remove_hint",
+    "rewrite",
     "rewrite_limit",
     "rewrite_select",
     "rewrite_where",
     "set_hint",
     "set_hint_value",
     "split_sql",
+    "WhereStage",
 ]

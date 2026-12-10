@@ -147,17 +147,27 @@ sql.format_sql("select a,b from t where x=1")          # 'select a, b\nfrom t\nw
 sql.split_sql("select 1; insert into t values (2);")   # ['select 1', 'insert into t values (2)']
 stmt.input_tables, stmt.output_tables                  # read vs write targets
 
-sql.hints("select /*+ SET_VAR(query_timeout=100) */ 1")
-sql.hint_value(src, "query_timeout")                   # '100'
-sql.set_hint_value(src, "query_timeout", "200")        # updated SQL text
-sql.remove_hint(src, "query_timeout")
-sql.clear_hints(src)
+src = "select a, b, secret from t where region = 'x'"  # used by the calls below
+
+hinted = "select /*+ SET_VAR(query_timeout=100) */ 1"
+sql.hints(hinted)                                      # [Hint(name='SET_VAR', args='query_timeout=100', ...)]
+sql.hint_value(hinted, "query_timeout")                # '100'
+sql.set_hint_value(hinted, "query_timeout", "200")     # select /*+ SET_VAR(query_timeout=200) */ 1
+sql.remove_hint(hinted, "query_timeout")               # 'select 1'
+sql.clear_hints(hinted)                                # 'select 1'
+
+stmt.query.where                                 # this statement's OWN WHERE, not a subquery's
+stmt.query.subqueries()                           # ... and the nested queries it holds
 
 sql.rewrite_limit(src, 100)                       # set/replace LIMIT
 sql.rewrite_limit(src, 100, mode="min")           # keep the smaller limit
 sql.rewrite_select(src, allow=["a", "b"])         # column permissions (expands *)
-sql.rewrite_select(src, deny=["secret"])          # * -> * except (secret)
-sql.rewrite_where(src, deny=["region = 'x'"])     # row permissions
+sql.rewrite_select("select * from t", deny=["secret"])   # * -> * except (secret)
+sql.rewrite_where(src, deny=["country = 'x'"])    # row permissions
+
+# All three above parse their input; the builder parses once for all of them:
+sql.rewrite(src).select().allow("a", "b").where().deny("country = 'x'").limit(100).set().sql()
+# -> select a, b from t where (region = 'x') and (not (country = 'x')) limit 100
 
 from doris_parser import raw                      # low-level, unchanged
 raw.parse("1 + 2", "expressionWithEof")
@@ -277,7 +287,8 @@ python3 tools/official_runner.py --source fe # cross-language report
 
 ```bash
 make test              # python + go + rust test suites
-make test-py           # 721 tests (conformance corpus and regressions included)
+make test-py           # 2199 + 9 tests (conformance corpus and regressions included)
+make examples          # runs examples/ and diffs the three languages
 make fixtures DORIS_ROOT=../doris     # regenerate testdata/ (tree-verified against ANTLR)
 make parity DORIS_ROOT=../doris       # acceptance matrix vs. the ANTLR reference (needs java)
 python3 tools/tree_parity.py --doris-root ../doris --limit 2000   # tree structure comparison
@@ -300,6 +311,7 @@ tools/gen_fixtures.py    regenerate testdata/ fixtures
 python/doris_parser/     Python library (reference implementation)
 go/                      Go module (package dorisparser)
 rust/                    Rust crate (doris-parser)
+examples/                runnable tours of both API layers, in all three languages
 testdata/                shared conformance corpus + expected s-expressions
 docs/ir-format.md        parse table and VM specification
 ```

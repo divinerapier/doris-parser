@@ -30,7 +30,7 @@ small extension are:
 
 1. `python3 tools/generate.py` — compilation report (tokens, rules, DFA states).
 2. `make test-py` — 721 unit/behaviour tests plus the shared fixture corpus.
-3. `make test` — the Go and Rust suites run the same 651 fixtures and must
+3. `make test` — the Go and Rust suites run the same 2007 fixtures and must
    produce byte-identical s-expressions.
 4. `make parity DORIS_ROOT=$DORIS` — acceptance matrix against the ANTLR
    reference parser over real Doris SQL (needs java).

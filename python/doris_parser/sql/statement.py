@@ -10,6 +10,7 @@ from .format import format_sql
 from .hints import Hint, hints
 from .internal import _unquote
 from .nodes import SqlNode
+from .query import Query
 
 
 @dataclass
@@ -122,12 +123,13 @@ class Statement:
         self.ctes = self._compute_ctes()
         self.columns = self._compute_columns()
         self.has_join = bool(self.node.find_all("joinRelation"))
-        self.where = self._clause_text("whereClause")
-        self.group_by = self._clause_text("aggClause")
-        self.having = self._clause_text("havingClause")
-        self.qualify = self._clause_text("qualifyClause")
-        self.limit = self._clause_text("limitClause")
-        self.order_by = self._clause_text("sortClause")
+        self.query = Query(self.node)
+        self.where = self.query.where
+        self.group_by = self.query.group_by
+        self.having = self.query.having
+        self.qualify = self.query.qualify
+        self.limit = self.query.limit
+        self.order_by = self.query.order_by
 
     #: ``format_sql(self.sql)``; kept as a property so the text is formatted
     #: on demand instead of being duplicated in the object.
@@ -381,10 +383,6 @@ class Statement:
                 name = named.text.strip()
             out.append(ColumnRef(name=name, alias=alias, text=named.text))
         return out
-
-    def _clause_text(self, kind: str) -> Optional[str]:
-        node = self.node.find(kind)
-        return node.text if node is not None else None
 
     # -- convenience -----------------------------------------------------
     def to_dict(self) -> dict:

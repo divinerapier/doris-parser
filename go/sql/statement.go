@@ -118,45 +118,51 @@ type Statement struct {
 	// sides).
 	Columns []ColumnRef
 
-	// HasWhere reports whether a WHERE clause occurs anywhere in the
-	// statement, nested queries included.
+	// HasWhere reports whether this statement owns a WHERE clause.  A clause
+	// inside a subquery or CTE does not count; use Query.Subqueries to reach it.
 	HasWhere bool
 
-	// HasGroupBy reports whether a GROUP BY (aggClause) occurs anywhere.
+	// HasGroupBy reports whether this statement owns a GROUP BY (aggClause).
 	HasGroupBy bool
 
-	// HasOrderBy reports whether an ORDER BY (sortClause) occurs anywhere.
+	// HasOrderBy reports whether this statement owns an ORDER BY (sortClause).
+	// A sortClause inside OVER (...) belongs to the window and never counts.
 	HasOrderBy bool
 
-	// HasHaving reports whether a HAVING clause occurs anywhere.
+	// HasHaving reports whether this statement owns a HAVING clause.
 	HasHaving bool
 
-	// HasQualify reports whether a QUALIFY clause occurs anywhere.
+	// HasQualify reports whether this statement owns a QUALIFY clause.
 	HasQualify bool
 
-	// HasLimit reports whether a LIMIT clause occurs anywhere.
+	// HasLimit reports whether this statement owns a LIMIT clause.
 	HasLimit bool
 
 	// HasJoin reports whether a JOIN relation occurs anywhere.
 	HasJoin bool
 
-	// Where is the source text of the first WHERE clause, or nil when absent.
+	// Where is the source text of this statement's own WHERE clause, or nil.
+	// See Query for the block-level view.
 	Where *string
 
-	// GroupBy is the source text of the first GROUP BY clause, or nil.
+	// GroupBy is the source text of this statement's own GROUP BY clause, or nil.
 	GroupBy *string
 
-	// Having is the source text of the first HAVING clause, or nil.
+	// Having is the source text of this statement's own HAVING clause, or nil.
 	Having *string
 
-	// Qualify is the source text of the first QUALIFY clause, or nil.
+	// Qualify is the source text of this statement's own QUALIFY clause, or nil.
 	Qualify *string
 
-	// Limit is the source text of the first LIMIT clause, or nil.
+	// Limit is the source text of this statement's own LIMIT clause, or nil.
 	Limit *string
 
-	// OrderBy is the source text of the first ORDER BY clause, or nil.
+	// OrderBy is the source text of this statement's own ORDER BY clause, or nil.
 	OrderBy *string
+
+	// Query is the query-block view: which clause the statement itself owns,
+	// and the subqueries it contains.
+	Query *Query
 
 	// SQL is the exact source text of the statement.
 	SQL string
@@ -183,19 +189,22 @@ func newStatement(raw *dorisparser.Node, src string) *Statement {
 	stmt.Hints = Hints(stmt.SQL, nil)
 	stmt.CTEs = computeCTEs(stmt.Node)
 	stmt.Columns = computeColumns(stmt.Node)
-	stmt.HasWhere = len(stmt.Node.FindAll(clauseWhere)) > 0
-	stmt.HasGroupBy = len(stmt.Node.FindAll(clauseGroupBy)) > 0
-	stmt.HasOrderBy = len(stmt.Node.FindAll(clauseOrderBy)) > 0
-	stmt.HasHaving = len(stmt.Node.FindAll(clauseHaving)) > 0
-	stmt.HasQualify = len(stmt.Node.FindAll(clauseQualify)) > 0
-	stmt.HasLimit = len(stmt.Node.FindAll(clauseLimit)) > 0
+	stmt.Query = newQuery(stmt.Node)
+	// The flags are views over the clause texts, exactly as in the Python and
+	// Rust ports: one piece of state, two ways to ask about it.
+	stmt.Where = stmt.Query.Where()
+	stmt.GroupBy = stmt.Query.GroupBy()
+	stmt.Having = stmt.Query.Having()
+	stmt.Qualify = stmt.Query.Qualify()
+	stmt.Limit = stmt.Query.Limit()
+	stmt.OrderBy = stmt.Query.OrderBy()
+	stmt.HasWhere = stmt.Where != nil
+	stmt.HasGroupBy = stmt.GroupBy != nil
+	stmt.HasOrderBy = stmt.OrderBy != nil
+	stmt.HasHaving = stmt.Having != nil
+	stmt.HasQualify = stmt.Qualify != nil
+	stmt.HasLimit = stmt.Limit != nil
 	stmt.HasJoin = len(stmt.Node.FindAll("joinRelation")) > 0
-	stmt.Where = clauseText(stmt.Node, clauseWhere)
-	stmt.GroupBy = clauseText(stmt.Node, clauseGroupBy)
-	stmt.Having = clauseText(stmt.Node, clauseHaving)
-	stmt.Qualify = clauseText(stmt.Node, clauseQualify)
-	stmt.Limit = clauseText(stmt.Node, clauseLimit)
-	stmt.OrderBy = clauseText(stmt.Node, clauseOrderBy)
 	stmt.Formatted = FormatSQL(stmt.SQL, defaultIndent)
 	return stmt
 }
@@ -742,16 +751,6 @@ func namedExpressionRef(named *Node) ColumnRef {
 		name = strings.TrimSpace(named.Text())
 	}
 	return ColumnRef{Name: name, Alias: alias, Text: named.Text()}
-}
-
-// clauseText returns the source text of the first clause of a kind, or nil.
-func clauseText(node *Node, kind string) *string {
-	found := node.Find(kind)
-	if found == nil {
-		return nil
-	}
-	text := found.Text()
-	return &text
 }
 
 // ToDict returns the dictionary shape of the statement: kind, category, tables,

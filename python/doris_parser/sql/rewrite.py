@@ -6,6 +6,7 @@ character outside the rewritten range (case, comments, whitespace) is kept.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Optional
 
 from ..errors import DorisError
@@ -38,9 +39,45 @@ def _is_where_host(node: SqlNode) -> bool:
 
 def _splice(text: str, edits: list[tuple[int, int, str]]) -> str:
     """Apply (start, end, replacement) edits from the end of the text."""
-    for start, end, replacement in sorted(edits, key=lambda edit: -edit[0]):
-        text = text[:start] + replacement + text[end:]
-    return text
+    return apply_edits(text, [Edit(*edit) for edit in edits])
+
+
+#: Clause ordering, used only to break ties when two edits insert at the same
+#: offset: a later clause must land to the right of an earlier one.
+_CLAUSE_RANK = {
+    "selectClause": 0,
+    "whereClause": 1,
+    "aggClause": 2,
+    "havingClause": 3,
+    "qualifyClause": 4,
+    "sortClause": 5,
+    "limitClause": 6,
+    "queryOrganization": 6,
+}
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One replacement of ``text[start:end]`` with ``replacement``.
+
+    ``rank`` only decides the order of two *insertions* at the same offset
+    (``start == end``); edits that replace real text never overlap by
+    construction.
+    """
+
+    start: int
+    end: int
+    replacement: str
+    rank: int = 0
+
+
+def apply_edits(text: str, edits: list[Edit]) -> str:
+    """Apply every edit against the original offsets, from the end backwards."""
+    out = text
+    for edit in sorted(edits, key=lambda e: (-e.start, -e.rank)):
+        out = out[: edit.start] + edit.replacement + out[edit.end :]
+    return out
+
 
 
 def _single_statement(text: str, options: Options) -> "Statement":
@@ -122,20 +159,35 @@ def rewrite_limit(
     preserving an existing offset.  A statement without a limit gets one.
     """
     options = options or Options()
+    statement = _single_statement(text, options)
+    return apply_edits(
+        text, _plan_limit(text, options, statement.node, limit, offset, mode, deep)
+    )
+
+
+def _plan_limit(
+    text: str,
+    options: Options,
+    root: SqlNode,
+    limit: int,
+    offset: Optional[int],
+    mode: str,
+    deep: bool,
+) -> list[Edit]:
+    """The edits :func:`rewrite_limit` would apply to an already parsed tree."""
     if mode not in ("set", "min"):
         raise RewriteError(f"unknown mode {mode!r}; expected 'set' or 'min'")
     if not isinstance(limit, int) or limit < 0:
         raise RewriteError("limit must be a non-negative integer")
     if offset is not None and (not isinstance(offset, int) or offset < 0):
         raise RewriteError("offset must be a non-negative integer")
-    statement = _single_statement(text, options)
-    clauses = [n for n in statement.node.walk() if n.kind == "limitClause"]
+    clauses = [n for n in root.walk() if n.kind == "limitClause"]
     chosen: list[SqlNode] = []
     if clauses:
         depths = [(len(clause.ancestors()), clause) for clause in clauses]
         min_depth = min(depth for depth, _ in depths)
         chosen = [c for d, c in depths if deep or d == min_depth]
-    edits: list[tuple[int, int, str]] = []
+    edits: list[Edit] = []
     for clause in chosen:
         tokens = [
             t
@@ -173,14 +225,14 @@ def rewrite_limit(
             replacement = f"{keyword} {offset}, {limit}"
         else:
             replacement = f"{keyword} {limit}"
-        edits.append((clause.start, clause.end, replacement))
+        edits.append(Edit(clause.start, clause.end, replacement, _CLAUSE_RANK["limitClause"]))
     if not chosen:
-        if not any(n.kind == "queryOrganization" for n in statement.node.walk()):
+        if not any(n.kind == "queryOrganization" for n in root.walk()):
             raise RewriteError("this statement does not support LIMIT")
-        insert_at = _tail_offset(text, options, statement.node)
+        insert_at = _tail_offset(text, options, root)
         addition = f" limit {offset}, {limit}" if offset is not None else f" limit {limit}"
-        edits.append((insert_at, insert_at, addition))
-    return _splice(text, edits)
+        edits.append(Edit(insert_at, insert_at, addition, _CLAUSE_RANK["limitClause"]))
+    return edits
 
 
 def _rewrite_star(
@@ -196,9 +248,17 @@ def _rewrite_star(
         names = [_unquote(name) for name in allow]
         if not names:
             raise RewriteError("the allow list is empty, the wildcard cannot be expanded")
-        return ", ".join(prefix + name for name in names)
+        # A name that already carries a qualifier is used verbatim; only bare
+        # names inherit the wildcard's qualifier, so "e.*" + "e.id" stays
+        # "e.id" instead of becoming "e.e.id".
+        return ", ".join(name if "." in name else prefix + name for name in names)
     assert deny is not None
-    denied = [_unquote(name) for name in deny]
+    # Inside "except (...)" the qualifier is implied by the wildcard, so it must
+    # not be repeated ("e.* except (e.salary)" is not valid Doris).
+    denied = [
+        name[len(prefix) :] if prefix and name.startswith(prefix) else name
+        for name in (_unquote(item) for item in deny)
+    ]
     if not denied:
         return item.text
     existing = next(
@@ -227,21 +287,34 @@ def rewrite_select(
     is expanded to the allow list, or becomes ``* except (denied...)``.
     """
     options = options or Options()
+    statement = _single_statement(text, options)
+    return apply_edits(
+        text, _plan_select(text, statement.node, allow, deny, deep)
+    )
+
+
+def _plan_select(
+    text: str,
+    root: SqlNode,
+    allow: Optional[list[str]],
+    deny: Optional[list[str]],
+    deep: bool,
+) -> list[Edit]:
+    """The edits :func:`rewrite_select` would apply to an already parsed tree."""
     if (allow is None) == (deny is None):
         raise RewriteError("pass exactly one of allow= or deny=")
     allow_norm = [_unquote(name) for name in allow] if allow is not None else None
     deny_norm = [_unquote(name) for name in deny] if deny is not None else None
     allow_set = {_normalize_column(name) for name in allow_norm} if allow_norm is not None else None
     deny_set = {_normalize_column(name) for name in deny_norm} if deny_norm is not None else None
-    statement = _single_statement(text, options)
-    clauses = [n for n in statement.node.walk() if n.kind == "selectClause"]
+    clauses = [n for n in root.walk() if n.kind == "selectClause"]
     if not clauses:
         raise RewriteError("the statement has no select list")
     if not deep:
         depths = [(len(clause.ancestors()), clause) for clause in clauses]
         min_depth = min(depth for depth, _ in depths)
         clauses = [c for d, c in depths if d == min_depth]
-    edits: list[tuple[int, int, str]] = []
+    edits: list[Edit] = []
     for clause in clauses:
         seq, items = _select_list_region(clause)
         if seq is None or not items:
@@ -275,10 +348,10 @@ def rewrite_select(
                 rendered.append(item.text)
         if not rendered:
             raise RewriteError("all select items would be removed")
-        edits.append((seq.start, seq.end, ", ".join(rendered)))
+        edits.append(Edit(seq.start, seq.end, ", ".join(rendered), _CLAUSE_RANK["selectClause"]))
     if not edits:
         raise RewriteError("no select list to rewrite")
-    return _splice(text, edits)
+    return edits
 
 
 def rewrite_where(
@@ -295,6 +368,21 @@ def rewrite_where(
     combined with the existing condition.  Targets without a ``WHERE`` get one.
     """
     options = options or Options()
+    statement = _single_statement(text, options)
+    return apply_edits(
+        text, _plan_where(text, options, statement.node, allow, deny, deep)
+    )
+
+
+def _plan_where(
+    text: str,
+    options: Options,
+    root: SqlNode,
+    allow: Optional[list[str]],
+    deny: Optional[list[str]],
+    deep: bool,
+) -> list[Edit]:
+    """The edits :func:`rewrite_where` would apply to an already parsed tree."""
     if allow is None and deny is None:
         raise RewriteError("pass allow= or deny=")
     allow_list = [c for c in (allow or []) if c.strip()]
@@ -307,11 +395,10 @@ def rewrite_where(
     if deny_list:
         parts.append(" and ".join(f"not ({condition})" for condition in deny_list))
     extra = " and ".join(parts)
-    statement = _single_statement(text, options)
-    hosts = _outer_of(statement.node, _is_where_host, deep)
+    hosts = _outer_of(root, _is_where_host, deep)
     if not hosts:
         raise RewriteError("the statement has no query or DML target for WHERE")
-    edits: list[tuple[int, int, str]] = []
+    edits: list[Edit] = []
     for host in hosts:
         where = next((c for c in host.nodes() if c.kind == "whereClause"), None)
         if where is not None:
@@ -320,7 +407,14 @@ def rewrite_where(
                 (c for c in where.nodes() if c.kind == "booleanExpression"), None
             )
             old = expression.text if expression is not None else where.text[len(keyword) :].strip()
-            edits.append((where.start, where.end, f"{keyword} ({old}) and ({extra})"))
+            edits.append(
+                Edit(
+                    where.start,
+                    where.end,
+                    f"{keyword} ({old}) and ({extra})",
+                    _CLAUSE_RANK["whereClause"],
+                )
+            )
         else:
             insert_at = _tail_offset(text, options, host)
             before_clause = False
@@ -334,5 +428,12 @@ def rewrite_where(
                 before_clause = True
             lead = "" if insert_at > 0 and text[insert_at - 1] == " " else " "
             trail = " " if before_clause else ""
-            edits.append((insert_at, insert_at, f"{lead}where {extra}{trail}"))
-    return _splice(text, edits)
+            edits.append(
+                Edit(
+                    insert_at,
+                    insert_at,
+                    f"{lead}where {extra}{trail}",
+                    _CLAUSE_RANK["whereClause"],
+                )
+            )
+    return edits

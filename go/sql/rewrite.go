@@ -68,6 +68,23 @@ type rewriteEdit struct {
 	start       int
 	end         int
 	replacement string
+	// rank orders two *insertions* at the same offset (start == end) by clause
+	// position; see clauseRank.  Edits that replace real text never overlap, so
+	// rank is irrelevant for them.
+	rank int
+}
+
+// Clause ordering, used only to break ties when two edits insert at the same
+// offset: a later clause must land to the right of an earlier one.
+var clauseRank = map[string]int{
+	"selectClause":      0,
+	"whereClause":       1,
+	"aggClause":         2,
+	"havingClause":      3,
+	"qualifyClause":     4,
+	"sortClause":        5,
+	"limitClause":       6,
+	"queryOrganization": 6,
 }
 
 // spliceEdits applies edits from the end of the text, so that the offsets of
@@ -75,7 +92,12 @@ type rewriteEdit struct {
 func spliceEdits(text string, edits []rewriteEdit) string {
 	sorted := make([]rewriteEdit, len(edits))
 	copy(sorted, edits)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].start > sorted[j].start })
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].start != sorted[j].start {
+			return sorted[i].start > sorted[j].start
+		}
+		return sorted[i].rank > sorted[j].rank
+	})
 	runes := []rune(text)
 	for _, edit := range sorted {
 		start, end := edit.start, edit.end
@@ -354,20 +376,29 @@ func pyInt(value *int) string {
 //
 // A nil opts means [DefaultOptions].
 func RewriteLimit(text string, limit int, offset *int, mode string, deep bool, opts *Options) (string, error) {
-	if mode != "set" && mode != "min" {
-		return "", rewriteError("unknown mode " + pyRepr(mode) + "; expected 'set' or 'min'")
-	}
-	if limit < 0 {
-		return "", rewriteError("limit must be a non-negative integer")
-	}
-	if offset != nil && *offset < 0 {
-		return "", rewriteError("offset must be a non-negative integer")
-	}
 	statement, err := singleStatement(text, opts)
 	if err != nil {
 		return "", err
 	}
-	clauses := statement.Node.FindAll("limitClause")
+	edits, err := planLimit(text, opts, statement.Node, limit, offset, mode, deep)
+	if err != nil {
+		return "", err
+	}
+	return spliceEdits(text, edits), nil
+}
+
+// planLimit is the edits [RewriteLimit] would apply to an already parsed tree.
+func planLimit(text string, opts *Options, root *Node, limit int, offset *int, mode string, deep bool) ([]rewriteEdit, error) {
+	if mode != "set" && mode != "min" {
+		return nil, rewriteError("unknown mode " + pyRepr(mode) + "; expected 'set' or 'min'")
+	}
+	if limit < 0 {
+		return nil, rewriteError("limit must be a non-negative integer")
+	}
+	if offset != nil && *offset < 0 {
+		return nil, rewriteError("offset must be a non-negative integer")
+	}
+	clauses := root.FindAll("limitClause")
 	chosen := make([]*Node, 0, len(clauses))
 	if len(clauses) > 0 {
 		depths := make([]int, 0, len(clauses))
@@ -437,7 +468,7 @@ func RewriteLimit(text string, limit int, offset *int, mode string, deep bool, o
 		switch {
 		case mode == "min":
 			if existingCount == nil {
-				return "", rewriteError("the existing LIMIT is not an integer literal")
+				return nil, rewriteError("the existing LIMIT is not an integer literal")
 			}
 			count := min(*existingCount, limit)
 			switch {
@@ -453,20 +484,20 @@ func RewriteLimit(text string, limit int, offset *int, mode string, deep bool, o
 		default:
 			replacement = fmt.Sprintf("%s %d", keyword, limit)
 		}
-		edits = append(edits, rewriteEdit{start: clause.Start(), end: clause.End(), replacement: replacement})
+		edits = append(edits, rewriteEdit{start: clause.Start(), end: clause.End(), replacement: replacement, rank: clauseRank["limitClause"]})
 	}
 	if len(chosen) == 0 {
-		if len(statement.Node.FindAll("queryOrganization")) == 0 {
-			return "", rewriteError("this statement does not support LIMIT")
+		if len(root.FindAll("queryOrganization")) == 0 {
+			return nil, rewriteError("this statement does not support LIMIT")
 		}
-		insertAt := tailOffset(text, opts, statement.Node)
+		insertAt := tailOffset(text, opts, root)
 		addition := fmt.Sprintf(" limit %d", limit)
 		if offset != nil {
 			addition = fmt.Sprintf(" limit %d, %d", *offset, limit)
 		}
-		edits = append(edits, rewriteEdit{start: insertAt, end: insertAt, replacement: addition})
+		edits = append(edits, rewriteEdit{start: insertAt, end: insertAt, replacement: addition, rank: clauseRank["limitClause"]})
 	}
-	return spliceEdits(text, edits), nil
+	return edits, nil
 }
 
 // rewriteStar renders one wildcard select item under a column permission: with
@@ -482,13 +513,27 @@ func rewriteStar(text string, item, star *Node, allow, deny []string) (string, e
 		if len(names) == 0 {
 			return "", rewriteError("the allow list is empty, the wildcard cannot be expanded")
 		}
+		// A name that already carries a qualifier is used verbatim; only bare
+		// names inherit the wildcard's qualifier, so "e.*" + "e.id" stays
+		// "e.id" instead of becoming "e.e.id".
 		rendered := make([]string, 0, len(names))
 		for _, name := range names {
+			if strings.Contains(name, ".") {
+				rendered = append(rendered, name)
+				continue
+			}
 			rendered = append(rendered, prefix+name)
 		}
 		return strings.Join(rendered, ", "), nil
 	}
 	denied := unquoteAll(deny)
+	// Inside "except (...)" the qualifier is implied by the wildcard, so it
+	// must not be repeated ("e.* except (e.salary)" is not valid Doris).
+	if prefix != "" {
+		for index, name := range denied {
+			denied[index] = strings.TrimPrefix(name, prefix)
+		}
+	}
 	if len(denied) == 0 {
 		return item.Text(), nil
 	}
@@ -528,8 +573,21 @@ func rewriteStar(text string, item, star *Node, allow, deny []string) (string, e
 //
 // A nil opts means [DefaultOptions].
 func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) (string, error) {
+	statement, err := singleStatement(text, opts)
+	if err != nil {
+		return "", err
+	}
+	edits, err := planSelect(text, statement.Node, allow, deny, deep)
+	if err != nil {
+		return "", err
+	}
+	return spliceEdits(text, edits), nil
+}
+
+// planSelect is the edits [RewriteSelect] would apply to an already parsed tree.
+func planSelect(text string, root *Node, allow, deny []string, deep bool) ([]rewriteEdit, error) {
 	if (allow == nil) == (deny == nil) {
-		return "", rewriteError("pass exactly one of allow= or deny=")
+		return nil, rewriteError("pass exactly one of allow= or deny=")
 	}
 	var allowNorm, denyNorm []string
 	var allowSet, denySet map[string]bool
@@ -541,13 +599,9 @@ func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) 
 		denyNorm = unquoteAll(deny)
 		denySet = nameSet(denyNorm)
 	}
-	statement, err := singleStatement(text, opts)
-	if err != nil {
-		return "", err
-	}
-	clauses := statement.Node.FindAll("selectClause")
+	clauses := root.FindAll("selectClause")
 	if len(clauses) == 0 {
-		return "", rewriteError("the statement has no select list")
+		return nil, rewriteError("the statement has no select list")
 	}
 	if !deep {
 		depths := make([]int, 0, len(clauses))
@@ -578,7 +632,7 @@ func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) 
 			if star := starOf(item); star != nil {
 				rewritten, err := rewriteStar(text, item, star, allowNorm, denyNorm)
 				if err != nil {
-					return "", err
+					return nil, err
 				}
 				rendered = append(rendered, rewritten)
 				continue
@@ -619,18 +673,19 @@ func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) 
 			}
 		}
 		if len(rendered) == 0 {
-			return "", rewriteError("all select items would be removed")
+			return nil, rewriteError("all select items would be removed")
 		}
 		edits = append(edits, rewriteEdit{
 			start:       seq.Start(),
 			end:         seq.End(),
 			replacement: strings.Join(rendered, ", "),
+			rank:        clauseRank["selectClause"],
 		})
 	}
 	if len(edits) == 0 {
-		return "", rewriteError("no select list to rewrite")
+		return nil, rewriteError("no select list to rewrite")
 	}
-	return spliceEdits(text, edits), nil
+	return edits, nil
 }
 
 // RewriteWhere ands a row-permission predicate into every target WHERE clause.
@@ -649,13 +704,26 @@ func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) 
 //
 // A nil opts means [DefaultOptions].
 func RewriteWhere(text string, allow, deny []string, deep bool, opts *Options) (string, error) {
+	statement, err := singleStatement(text, opts)
+	if err != nil {
+		return "", err
+	}
+	edits, err := planWhere(text, opts, statement.Node, allow, deny, deep)
+	if err != nil {
+		return "", err
+	}
+	return spliceEdits(text, edits), nil
+}
+
+// planWhere is the edits [RewriteWhere] would apply to an already parsed tree.
+func planWhere(text string, opts *Options, root *Node, allow, deny []string, deep bool) ([]rewriteEdit, error) {
 	if allow == nil && deny == nil {
-		return "", rewriteError("pass allow= or deny=")
+		return nil, rewriteError("pass allow= or deny=")
 	}
 	allowList := nonBlank(allow)
 	denyList := nonBlank(deny)
 	if len(allowList) == 0 && len(denyList) == 0 {
-		return "", rewriteError("the condition list is empty")
+		return nil, rewriteError("the condition list is empty")
 	}
 	parts := make([]string, 0, 2)
 	if len(allowList) > 0 {
@@ -669,13 +737,9 @@ func RewriteWhere(text string, allow, deny []string, deep bool, opts *Options) (
 		parts = append(parts, strings.Join(negated, " and "))
 	}
 	extra := strings.Join(parts, " and ")
-	statement, err := singleStatement(text, opts)
-	if err != nil {
-		return "", err
-	}
-	hosts := outerOf(statement.Node, isWhereHost, deep)
+	hosts := outerOf(root, isWhereHost, deep)
 	if len(hosts) == 0 {
-		return "", rewriteError("the statement has no query or DML target for WHERE")
+		return nil, rewriteError("the statement has no query or DML target for WHERE")
 	}
 	runes := []rune(text)
 	edits := make([]rewriteEdit, 0, len(hosts))
@@ -696,6 +760,7 @@ func RewriteWhere(text string, allow, deny []string, deep bool, opts *Options) (
 				start:       where.Start(),
 				end:         where.End(),
 				replacement: keyword + " (" + old + ") and (" + extra + ")",
+				rank:        clauseRank["whereClause"],
 			})
 			continue
 		}
@@ -721,9 +786,14 @@ func RewriteWhere(text string, allow, deny []string, deep bool, opts *Options) (
 		if beforeClause {
 			trail = " "
 		}
-		edits = append(edits, rewriteEdit{start: insertAt, end: insertAt, replacement: lead + "where " + extra + trail})
+		edits = append(edits, rewriteEdit{
+			start:       insertAt,
+			end:         insertAt,
+			replacement: lead + "where " + extra + trail,
+			rank:        clauseRank["whereClause"],
+		})
 	}
-	return spliceEdits(text, edits), nil
+	return edits, nil
 }
 
 // nonBlank drops nil and whitespace-only conditions, keeping the others as

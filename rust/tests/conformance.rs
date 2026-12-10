@@ -238,6 +238,34 @@ fn syntax_error_reports_position_and_expectations() {
 }
 
 #[test]
+fn syntax_error_text_is_pinned() {
+    // The rendered text is part of the contract: the Python, Go and Rust
+    // runtimes all produce it, including the capped expectation list and the
+    // "(+N more)" summary.
+    for (sql, want) in [
+        (
+            "select 1 limit",
+            "syntax error at line 1:15: unexpected end of input expecting INTEGER_VALUE",
+        ),
+        (
+            "select 1 union",
+            "syntax error at line 1:15: unexpected end of input expecting (, ALL, DISTINCT, SELECT, VALUES",
+        ),
+        (
+            "select )",
+            "syntax error at line 1:8: unexpected input ')' expecting !, (, *, */, +, -, /*, /*+, ?, @, @@, ACTIONS (+409 more)",
+        ),
+    ] {
+        let err = parse(sql).expect_err("must fail");
+        assert_eq!(err.to_string(), want, "{sql}");
+    }
+
+    let err = parse("select )").expect_err("must fail");
+    assert_eq!(err.expected.len(), 421);
+    assert!(err.expected.len() > doris_parser::MAX_EXPECTED_IN_MESSAGE);
+}
+
+#[test]
 fn trailing_input_is_rejected() {
     // Two statements without a separator, and a bare keyword, both fail.
     assert!(parse("select 1 2").is_err());

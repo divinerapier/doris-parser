@@ -1,0 +1,20 @@
+[package]
+name = "doris-parser-examples"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+doris-parser = { path = "../../rust" }
+
+[[bin]]
+name = "01_raw"
+path = "01_raw.rs"
+
+[[bin]]
+name = "02_high_level"
+path = "02_high_level.rs"
+
+[[bin]]
+name = "03_rewrite"
+path = "03_rewrite.rs"

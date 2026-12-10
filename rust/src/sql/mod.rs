@@ -122,8 +122,10 @@ mod format;
 mod hint;
 mod json;
 mod node;
+mod query;
 mod relations;
 mod rewrite;
+mod rewriter;
 mod split;
 mod statement;
 mod text;
@@ -136,8 +138,10 @@ pub use hint::{
 };
 pub use json::Json;
 pub use node::{Child, Node};
+pub use query::Query;
 pub use relations::TableRef;
 pub use rewrite::{rewrite_limit, rewrite_select, rewrite_where, RewriteError};
+pub use rewriter::{rewrite, LimitStage, RewriteConfig, Rewriter, SelectStage, WhereStage};
 pub use split::split_sql;
 pub use statement::Statement;
 

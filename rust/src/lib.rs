@@ -54,7 +54,7 @@ mod tree;
 
 pub mod sql;
 
-pub use error::{DorisError, ParseError};
+pub use error::{DorisError, ParseError, MAX_EXPECTED_IN_MESSAGE};
 pub use tree::{Child, Node, Token, Walk, WalkItem};
 
 /// Parser and lexer options.

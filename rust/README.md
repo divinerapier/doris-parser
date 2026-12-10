@@ -112,6 +112,55 @@ fn validate(sql: &str) -> Result<(), Box<dyn DorisError>> {
 Prefer `Result<_, RewriteError>` at rewrite call sites: it is the precise type,
 and `RewriteError::Parse` keeps the underlying `ParseError` as `source()`.
 
+### The query view
+
+A parse tree is flat, so `SELECT * FROM (SELECT * FROM t WHERE i = 1) x WHERE o = 2`
+holds two `whereClause` nodes as siblings. `Statement::where_` reports only the
+clause the statement *itself* owns, and `Statement::query` is the same answer with
+the subqueries attached:
+
+```rust
+use doris_parser::sql::{parse_one, Options};
+
+let statement = parse_one("SELECT * FROM (SELECT * FROM t WHERE i = 1) x WHERE o = 2", &Options::default())?;
+assert_eq!(statement.where_.as_deref(), Some("WHERE o = 2"));
+assert_eq!(statement.node.find_all("whereClause").len(), 2); // the flat tree
+assert_eq!(statement.query.subqueries().len(), 1);
+assert_eq!(statement.query.subqueries()[0].where_().as_deref(), Some("WHERE i = 1"));
+# Ok::<(), doris_parser::ParseError>(())
+```
+
+Ownership is decided by the clause kind: a `whereClause` / `aggClause` /
+`havingClause` / `qualifyClause` sits under the specification it conditions,
+while a `sortClause` / `limitClause` belongs to the `queryOrganization` around
+it. Crossing a scope barrier (`relationPrimary`, `cte`, `insertTable`,
+`insertValues`) abandons the candidate, so a window's `ORDER BY` is never
+mistaken for the statement's. `find` / `find_all` on the query are the structural
+escape hatch: they ignore ownership and report what is in the tree.
+
+### Rewriting
+
+`rewrite_limit`, `rewrite_select` and `rewrite_where` parse once and splice the
+source text, so keyword case, comments and whitespace outside the rewritten range
+survive. `rewrite` is the same three in one parse:
+
+```rust
+use doris_parser::sql::{rewrite, Options};
+
+let out = rewrite("select a, b, c from t", &Options::default())
+    .select().allow(&["a", "b"])
+    .where_().deny(&["region = 'x'"])
+    .limit(100).set(None)
+    .sql()?;
+assert_eq!(out, "select a, b from t where not (region = 'x') limit 100");
+# Ok::<(), doris_parser::RewriteError>(())
+```
+
+Each stage type is also the grammar constraint — `select()` yields a stage with
+`allow`/`deny`, `limit()` yields `set`/`min` — and the edits land in clause order,
+so the call order does not change the result. Calling a stage twice is a
+`RewriteError` rather than a second edit.
+
 ## Entry rules
 
 `Options::entry` is a `&'static str`:
@@ -123,7 +172,21 @@ and `RewriteError::Parse` keeps the underlying `ParseError` as `source()`.
   `expression`, ...) through `parse_rule(sql, "rule")`, which accepts a runtime
   rule name.
 
-## Example binary
+## Example programs
+
+```console
+cd ../examples/rust
+cargo run --quiet --bin 01_raw          # tokens, entry rules, the parse tree
+cargo run --quiet --bin 02_high_level   # statements, tables, columns, hints
+cargo run --quiet --bin 03_rewrite      # limit / column / row rewriting
+```
+
+`examples/rust` is its own crate with a path dependency on `../rust`, so it
+consumes this crate exactly as an outside project would.  Its three programs
+print the same text as the Python and Go examples; `make examples` from the
+repository root checks that.
+
+## Example binary (low level)
 
 ```console
 cargo run --example parse -- "select 1 + 2 from t"
@@ -140,6 +203,7 @@ tree with `--json`; parse errors go to stderr with a non-zero exit status.
 cargo test
 ```
 
-The conformance test parses `../testdata/statements.txt` and compares the
-canonical s-expression against `../testdata/expected.txt` (651/651 fixtures).
-It runs on a 64 MiB thread because the backtracking VM is recursive.
+`cargo test` runs five suites: the 2,007 fixtures against
+`../testdata/expected.txt`, the official Doris corpus, the high-level API
+corpora, the query view plus staged rewriter, and the README snippets. Parse
+work runs on a 64 MiB thread because the backtracking VM is recursive.

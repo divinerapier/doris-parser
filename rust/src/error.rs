@@ -42,6 +42,15 @@ impl ParseError {
     }
 }
 
+/// How many expected token names [`ParseError`]'s `Display` prints before it
+/// summarises the rest as `(+N more)`.
+///
+/// The cap keeps the message readable: a failure inside a statement can expect
+/// several hundred tokens.  It matches `ParseError.MAX_EXPECTED_IN_MESSAGE` in
+/// the Python reference and `MaxExpectedInMessage` in the Go port, so all three
+/// render the same text.
+pub const MAX_EXPECTED_IN_MESSAGE: usize = 12;
+
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let location = if self.line != 0 {
@@ -49,13 +58,92 @@ impl fmt::Display for ParseError {
         } else {
             "input".to_string()
         };
-        let expectation = if self.expected.is_empty() {
-            String::new()
-        } else {
-            format!(" expecting {}", self.expected.join(", "))
-        };
-        write!(f, "syntax error at {location}{expectation}")
+        write!(f, "syntax error at {location}: {}", self.message)?;
+        if !self.expected.is_empty() {
+            let shown = self.expected.len().min(MAX_EXPECTED_IN_MESSAGE);
+            write!(f, " expecting {}", self.expected[..shown].join(", "))?;
+            let hidden = self.expected.len() - shown;
+            if hidden > 0 {
+                write!(f, " (+{hidden} more)")?;
+            }
+        }
+        Ok(())
     }
+}
+
+/// Render `value` the way Python's `repr` quotes a string, so that a message
+/// carrying token text reads the same in all three runtimes.
+///
+/// Single quotes are preferred; double quotes are used when the value contains
+/// a single quote and no double quote, which is what `repr` does.  Backslashes,
+/// the chosen quote and the common control characters are escaped, and any
+/// other non-printable character becomes a `\xNN`, `\uNNNN` or `\UNNNNNNNN`
+/// escape.
+pub(crate) fn py_repr(value: &str) -> String {
+    let mut quote = '\'';
+    if value.contains('\'') && !value.contains('"') {
+        quote = '"';
+    }
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push(quote);
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if !is_printable(c) => {
+                let code = c as u32;
+                if code <= 0xFF {
+                    out.push_str(&format!("\\x{code:02x}"));
+                } else if code <= 0xFFFF {
+                    out.push_str(&format!("\\u{code:04x}"));
+                } else {
+                    out.push_str(&format!("\\U{code:08x}"));
+                }
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+/// Whether `ch` is a printable character, mirroring Go's
+/// `strconv.IsPrint`: control, format and unassigned characters are not.
+fn is_printable(ch: char) -> bool {
+    if ch.is_control() {
+        return false;
+    }
+    // Unassigned code points and the format/surrogate categories have no glyph;
+    // `char` cannot hold surrogates, so only the remaining non-printing ranges
+    // need excluding.
+    !matches!(ch as u32,
+        0x00AD
+        | 0x0600..=0x0605
+        | 0x061C
+        | 0x06DD
+        | 0x070F
+        | 0x0890..=0x0891
+        | 0x08E2
+        | 0x180E
+        | 0x200B..=0x200F
+        | 0x202A..=0x202E
+        | 0x2060..=0x2064
+        | 0x2066..=0x206F
+        | 0xFEFF
+        | 0xFFF9..=0xFFFB
+        | 0x110BD
+        | 0x110CD
+        | 0x13430..=0x1343F
+        | 0x1BCA0..=0x1BCA3
+        | 0x1D173..=0x1D17A
+        | 0xE0000..=0xE0FFF
+    )
 }
 
 impl Error for ParseError {}

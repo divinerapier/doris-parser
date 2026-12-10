@@ -28,8 +28,18 @@ Run the tests from the repository root:
 cd python && python -m pytest tests -q
 ```
 
+Runnable tours of both layers live in `examples/python/`:
+`01_raw.py`, `02_high_level.py` and `03_rewrite.py`.  They print the same text as
+the Go and Rust examples, so you can read them side by side; `make examples`
+checks that.  Run one directly:
+
+```bash
+python3 examples/python/01_raw.py
+```
+
 ## Python package split
 
 `doris_parser.sql` is a package: `options`, `internal`, `nodes`, `statement`,
-`expression`, `entry`, `split`, `hints`, `rewrite`, `format`.  One concern per
-module; `__init__` is export-only and its docstring is the API index.
+`query`, `expression`, `entry`, `split`, `hints`, `rewrite`, `rewriter`,
+`format`.  One concern per module; `__init__` is export-only and its docstring is
+the API index.

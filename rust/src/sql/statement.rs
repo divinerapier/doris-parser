@@ -15,6 +15,7 @@ use super::format::format_sql;
 use super::hint::{hints, Hint};
 use super::json::Json;
 use super::node::Node;
+use super::query::Query;
 use super::relations::{compute_input_tables, compute_output_tables, compute_tables, TableRef};
 use super::text::unquote;
 use super::Options;
@@ -41,31 +42,36 @@ pub struct Statement {
     pub ctes: Vec<String>,
     /// The outermost query's SELECT list.
     pub columns: Vec<ColumnRef>,
-    /// Whether a `whereClause` exists.
+    /// The query-block view: which clause the statement itself owns, and the
+    /// subqueries it contains.
+    pub query: Query,
+    /// Whether this statement owns a `whereClause`. A clause inside a subquery
+    /// or CTE does not count; use [`Query::subqueries`] to reach it.
     pub has_where: bool,
-    /// Whether an `aggClause` (GROUP BY) exists.
+    /// Whether this statement owns an `aggClause` (GROUP BY).
     pub has_group_by: bool,
-    /// Whether a `sortClause` (ORDER BY) exists.
+    /// Whether this statement owns a `sortClause` (ORDER BY). A `sortClause`
+    /// inside `OVER (...)` belongs to the window and never counts.
     pub has_order_by: bool,
-    /// Whether a `havingClause` exists.
+    /// Whether this statement owns a `havingClause`.
     pub has_having: bool,
-    /// Whether a `qualifyClause` exists.
+    /// Whether this statement owns a `qualifyClause`.
     pub has_qualify: bool,
-    /// Whether a `limitClause` exists.
+    /// Whether this statement owns a `limitClause`.
     pub has_limit: bool,
-    /// Whether a `joinRelation` exists.
+    /// Whether a `joinRelation` exists anywhere.
     pub has_join: bool,
-    /// The first `whereClause` text.
+    /// This statement's own `whereClause` text.
     pub where_: Option<String>,
-    /// The first `aggClause` text.
+    /// This statement's own `aggClause` text.
     pub group_by: Option<String>,
-    /// The first `havingClause` text.
+    /// This statement's own `havingClause` text.
     pub having: Option<String>,
-    /// The first `qualifyClause` text.
+    /// This statement's own `qualifyClause` text.
     pub qualify: Option<String>,
-    /// The first `limitClause` text.
+    /// This statement's own `limitClause` text.
     pub limit: Option<String>,
-    /// The first `sortClause` text.
+    /// This statement's own `sortClause` text.
     pub order_by: Option<String>,
     /// The exact source text of this statement.
     pub sql: String,
@@ -87,6 +93,7 @@ impl Statement {
         let columns = compute_columns(&node);
         let hint_list = hints(&sql, &Options::default());
         let formatted = format_sql(&sql, 2);
+        let query = Query::new(&node);
         Statement {
             kind,
             category,
@@ -96,19 +103,22 @@ impl Statement {
             hints: hint_list,
             ctes,
             columns,
-            has_where: !node.find_all("whereClause").is_empty(),
-            has_group_by: !node.find_all("aggClause").is_empty(),
-            has_order_by: !node.find_all("sortClause").is_empty(),
-            has_having: !node.find_all("havingClause").is_empty(),
-            has_qualify: !node.find_all("qualifyClause").is_empty(),
-            has_limit: !node.find_all("limitClause").is_empty(),
+            // The flags are views over the clause texts, exactly as in the
+            // Python and Go ports: one piece of state, two ways to ask.
+            has_where: query.where_().is_some(),
+            has_group_by: query.group_by().is_some(),
+            has_order_by: query.order_by().is_some(),
+            has_having: query.having().is_some(),
+            has_qualify: query.qualify().is_some(),
+            has_limit: query.limit().is_some(),
             has_join: !node.find_all("joinRelation").is_empty(),
-            where_: clause_text(&node, "whereClause"),
-            group_by: clause_text(&node, "aggClause"),
-            having: clause_text(&node, "havingClause"),
-            qualify: clause_text(&node, "qualifyClause"),
-            limit: clause_text(&node, "limitClause"),
-            order_by: clause_text(&node, "sortClause"),
+            where_: query.where_(),
+            group_by: query.group_by(),
+            having: query.having(),
+            qualify: query.qualify(),
+            limit: query.limit(),
+            order_by: query.order_by(),
+            query,
             sql,
             formatted,
             node,
@@ -290,9 +300,4 @@ fn compute_ctes(node: &Node) -> Vec<String> {
         }
     }
     names
-}
-
-/// The text of the first node of `kind`, when the statement has one.
-fn clause_text(node: &Node, kind: &str) -> Option<String> {
-    node.find(kind).map(|clause| clause.text())
 }

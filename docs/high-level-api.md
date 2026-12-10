@@ -38,6 +38,7 @@ Options {
 | 解析表达式 | `sql.parse_expression(text, options=None) -> Expression` | `sql.ParseExpression(...) (*Expression, error)` | `sql::parse_expression(...) -> Result<Expression, ParseError>` |
 | 轻量格式化 | `sql.format_sql(text, indent=2) -> str` | `sql.FormatSQL(text string, indent int) string` | `sql::format_sql(text: &str, indent: usize) -> String` |
 | 切分多条语句 | `sql.split_sql(text, options=None) -> list[str]` | `sql.SplitSQL(text string, opts *Options) []string` | `sql::split_sql(text: &str, opts: &Options) -> Vec<String>` |
+| 分阶段改写 | `sql.rewrite(text, options=None) -> Rewriter` | `sql.Rewrite(text string, opts *Options) *Rewriter` | `sql::rewrite(text: &str, opts: &Options) -> Rewriter` |
 
 - `parse`：空输入/仅分号 → 空列表；语句按出现顺序返回。
 - `parse_one`：0 条或多条语句时报错（错误信息固定为 `expected exactly one statement, found N`）。
@@ -58,8 +59,9 @@ Options {
 | `output_tables` | list[TableRef] | 写入/目标表（INSERT 目标、UPDATE/DELETE 目标、MERGE 目标、CREATE 新建对象、ALTER/DROP/TRUNCATE 作用对象、LOAD 的 `INTO TABLE`、COPY INTO 目标），见 §3.4 |
 | `ctes` | list[string] | 所有 `cte` 节点的 CTE 名（文档序，含子查询内） |
 | `columns` | list[ColumnRef] | 仅当存在 `selectClause`：**最外层查询**的 select 列表（CTE/子查询里更深的 `selectClause` 不计入；同一最小深度上的所有 `selectClause` 都计入，以覆盖 UNION）；见 §3.3 |
-| `has_where` / `has_group_by` / `has_order_by` / `has_having` / `has_qualify` / `has_limit` / `has_join` | bool | 是否存在对应子句（规则 `whereClause` / `aggClause` / `sortClause` / `havingClause` / `qualifyClause` / `limitClause` / `joinRelation`） |
-| `where` / `group_by` / `order_by` / `having` / `qualify` / `limit` | string? | 文档序**第一个**对应子句节点的原始文本（无则 `null`/`None`/`""`+`ok=false`） |
+| `query` | Query | 查询块视图：该语句**自身**拥有的子句，以及它包含的子查询，见 §4.2 |
+| `has_where` / `has_group_by` / `has_order_by` / `has_having` / `has_qualify` / `has_limit` / `has_join` | bool | 该语句**自身**是否拥有对应子句；`has_join` 例外，只要子树里有 `joinRelation` 就为真。定义上等于对应的子句文本是否非空 |
+| `where` / `group_by` / `order_by` / `having` / `qualify` / `limit` | string? | 该语句**自身**拥有的对应子句的原始文本（无则 `null`/`None`/`""`+`ok=false`）；等价于 `query.where()` 等 |
 | `sql` | string | 该语句的原始源码片段（无损） |
 | `formatted` | string | `format_sql(sql)` 的结果 |
 | `node` | SqlNode | 高级节点包装（第 4 节） |
@@ -179,6 +181,36 @@ if kind == "statementBaseAlias":
  "children": [ {"kind":"token","token":str,"text":str} | <同结构> ]}
 ```
 
+### 4.2 Query（查询块视图）
+
+`Statement.query` 回答一个问题：**这条语句自己拥有哪个子句？** 语法树是扁平的——
+`SELECT * FROM (SELECT 1 WHERE a) x WHERE b` 里两个 `whereClause` 在文档序里是兄弟节点，
+「这条语句的 WHERE 是什么」取决于它们归谁所有。这个判定只写一次，放在 `Query` 里，
+`Statement.where` 和 `rewrite_where` 都从它取值，因此两者不可能给出不同答案。
+
+| 成员 | 语义 |
+| --- | --- |
+| `clause(kind)` | 该查询自己拥有的、规则名为 `kind` 的子句节点，无则 `None` |
+| `clause_text(kind)` / `has(kind)` | 上述节点的原始文本 / 是否存在 |
+| `where` / `group_by` / `having` / `qualify` / `order_by` / `limit` | `clause_text` 的六个具名快捷方式 |
+| `subqueries()` | 所有**嵌套**查询（FROM 子查询、CTE 体、`IN (SELECT ...)`），不含自身 |
+| `find(name)` / `find_all(name)` | 结构搜索，跨整棵子树（含子查询），不受「所有权」约束 |
+
+归属判定（Python `sql/query.py`、Go `sql/query.go`、Rust `sql/query.rs` 同一套规则）：
+
+1. **子句种类决定宿主**：`whereClause`/`aggClause`/`havingClause`/`qualifyClause` 归 `querySpecification`，
+   或直接归 `delete`/`update`（DML 没有 `query` 包裹）；`sortClause`/`limitClause` 归 `queryOrganization`。
+2. **穿透作用域即放弃**：候选节点与宿主之间的祖先链上若出现 `relationPrimary`、`cte`、
+   `insertTable`、`insertValues`，它就是别人的子句（子查询 / CTE 体），跳过。
+3. **最浅的宿主获胜**：多个候选按其「宿主祖先深度、子句起始偏移」排序取最小，
+   所以外层 `WHERE` 赢过子查询的，外层 `ORDER BY` 赢过子查询的。
+4. **`query` 节点必须是语句自己的**：只有整条祖先链都在 `statement → statementBase →
+   supportedDmlStatement` 内时才算，因此 `update t set a = 1 where b in (select ...)`
+   没有自己的 `query`，`Query` 退化为语句根节点本身。
+
+`window` 里的 `sortClause`（`OVER (ORDER BY ...)`）之所以不会被误报为语句的 `order_by`，
+是因为它上方没有 `queryOrganization`（规则 1 就不成立），而不是靠额外特判。
+
 ## 5. Expression（表达式包装）
 
 对底层 `expression`/`expressionWithEof` 根的包装：
@@ -260,6 +292,31 @@ hint 是**文本级**能力：只用 lexer，不要求 SQL 可解析；因此对
 - `allow` 条件用 `or` 连接、`deny` 条件以 `not (...)` 用 `and` 连接，再与已有条件用 `and` 合并：`where (<旧>) and (<extra>)`（无旧条件时 `where <extra>`）。
 - 没有 WHERE 时插入到后续子句（`group by` / `having` / `qualify` / `order by` / `limit`）之前，否则追加到该查询末尾。
 - 目标：最外层的 `querySpecification` 以及语句自身的 `update` / `delete`；`deep=True` 时包含所有嵌套查询。
+
+### 分阶段构建器（一次解析，多次改写）
+
+`rewrite_*` 每个函数都完整解析一次输入，连续调用三次就解析三遍、还要重复读取中间结果。
+构建器只解析一次，把每次改动都记在同一棵树上，最后一次拼接：
+
+| 语言 | 入口 |
+| --- | --- |
+| Python | `rewrite(text, options=None) -> Rewriter` |
+| Go | `Rewrite(text string, opts *Options) *Rewriter` |
+| Rust | `rewrite(text: &str, opts: &Options) -> Rewriter` |
+
+三步改写写成一条链：
+
+```
+sql.rewrite(text).select().allow("a", "b").where().allow("org = 9").limit(100).set().sql()
+```
+
+- 阶段入口：`select()` / `where()` / `limit(n)`；终结：`sql()`。
+- `SelectStage.allow(*cols)` / `.deny(*cols)`；`WhereStage.allow(*conds)` / `.deny(*conds)`（WHERE 的 allow 与 deny **可以**同时用，与 `rewrite_where` 一致）；`LimitStage.set(offset=None)` / `.min()`。
+- **阶段类型即语法约束**：`allow`/`deny` 只存在于 SELECT 和 WHERE 阶段，`set`/`min` 只存在于 LIMIT 阶段，写错阶段是编译期（Go/Rust）/属性错误（Python），不是运行期才发现的空操作。
+- 同一阶段重复进入（两次 `select()`）→ `RewriteError("the select list has already been configured")`，避免静默双重改写。
+- **插入次序按语法**：多个阶段都要在同一个偏移追加子句时，按 `select → where → group by → having → qualify → order by → limit` 排序，与调用顺序无关；因此 `where().allow(...).limit(100).set()` 与反过来调用得到同一段 SQL。
+- 语义等价：对同一条 SQL，构建器的结果与按顺序调用三个 `rewrite_*` **逐字节相同**（包括报错，见 `python/tests/test_query_and_rewriter.py`、`go/sql/query_test.go`、`rust/tests/query_and_rewriter.rs`）。
+- 开销（Python，同一条 SQL 106 字符）：单次 `parse` 1.20 ms，三次顺序 `rewrite_*` 3.78 ms，构建器 1.31 ms —— 约 **2.9×**，接近理论上限 3.0×。
 
 ## 7. 一致性语料
 

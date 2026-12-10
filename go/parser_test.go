@@ -191,6 +191,41 @@ func TestIntegerThenIdentifier(t *testing.T) {
 
 // TestSyntaxError checks that a failed parse reports a usable position and the
 // set of token names that would have been accepted there.
+// TestSyntaxErrorText pins the rendered message.  The text is part of the
+// contract: the Python, Go and Rust runtimes all produce it, including the
+// capped expectation list and the "(+N more)" summary.
+func TestSyntaxErrorText(t *testing.T) {
+	cases := []struct {
+		sql  string
+		want string
+	}{
+		{"select 1 limit", "syntax error at line 1:15: unexpected end of input expecting INTEGER_VALUE"},
+		{"select 1 union", "syntax error at line 1:15: unexpected end of input expecting (, ALL, DISTINCT, SELECT, VALUES"},
+		{"select )", "syntax error at line 1:8: unexpected input ')' expecting !, (, *, */, +, -, /*, /*+, ?, @, @@, ACTIONS (+409 more)"},
+	}
+	for _, c := range cases {
+		_, err := Parse(c.sql)
+		if err == nil {
+			t.Fatalf("%q parsed, want a syntax error", c.sql)
+		}
+		if got := err.Error(); got != c.want {
+			t.Errorf("%q\n got %q\nwant %q", c.sql, got, c.want)
+		}
+	}
+
+	_, err := Parse("select )")
+	var pe *ParseError
+	if !errors.As(err, &pe) {
+		t.Fatalf("error is %T, want *ParseError", err)
+	}
+	if len(pe.Expected) != 421 {
+		t.Errorf("expected count = %d, want 421", len(pe.Expected))
+	}
+	if len(pe.Expected) <= MaxExpectedInMessage {
+		t.Errorf("expected count %d must exceed the cap %d", len(pe.Expected), MaxExpectedInMessage)
+	}
+}
+
 func TestSyntaxError(t *testing.T) {
 	_, err := Parse("select from")
 	if err == nil {

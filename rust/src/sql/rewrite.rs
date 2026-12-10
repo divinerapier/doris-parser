@@ -86,27 +86,77 @@ const FOLLOWING_CLAUSES: [&str; 6] = [
 // shared helpers
 // ---------------------------------------------------------------------------
 
-/// Apply `(start, end, replacement)` edits from the end of the text.
+/// Clause ordering, used only to break ties when two edits insert at the same
+/// offset: a later clause must land to the right of an earlier one.
+fn clause_rank(kind: &str) -> u8 {
+    match kind {
+        "selectClause" => 0,
+        "whereClause" => 1,
+        "aggClause" => 2,
+        "havingClause" => 3,
+        "qualifyClause" => 4,
+        "sortClause" => 5,
+        "limitClause" | "queryOrganization" => 6,
+        _ => 7,
+    }
+}
+
+/// One replacement of `text[start..end]` with `replacement`.
 ///
-/// The sort is stable and descending by start, exactly like the Python
-/// reference, so edits never shift the offsets of the ones still to apply.
-fn splice(text: &str, edits: &[(usize, usize, String)]) -> String {
+/// `rank` only orders two *insertions* at the same offset (`start == end`);
+/// edits that replace real text never overlap by construction.
+#[derive(Debug, Clone)]
+pub(crate) struct Edit {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) replacement: String,
+    pub(crate) rank: u8,
+}
+
+impl Edit {
+    /// An edit that replaces `text[start..end]`.
+    fn replace(start: usize, end: usize, replacement: String, kind: &str) -> Edit {
+        Edit {
+            start,
+            end,
+            replacement,
+            rank: clause_rank(kind),
+        }
+    }
+
+    /// An edit that inserts at `offset`.
+    fn insert(offset: usize, replacement: String, kind: &str) -> Edit {
+        Edit {
+            start: offset,
+            end: offset,
+            replacement,
+            rank: clause_rank(kind),
+        }
+    }
+}
+
+/// Apply edits from the end of the text.
+///
+/// Sorting is descending by start and then by rank, exactly like the Python and
+/// Go references, so edits never shift the offsets of the ones still to apply
+/// and two insertions at one offset land in clause order.
+pub(crate) fn splice(text: &str, edits: &[Edit]) -> String {
     if edits.is_empty() {
         return text.to_string();
     }
     let mut chars = chars(text);
-    let mut ordered = edits.to_vec();
-    ordered.sort_by_key(|edit| std::cmp::Reverse(edit.0));
-    for (start, end, replacement) in ordered {
-        let end = end.min(chars.len());
-        let start = start.min(end);
-        chars.splice(start..end, replacement.chars());
+    let mut ordered: Vec<&Edit> = edits.iter().collect();
+    ordered.sort_by_key(|edit| (std::cmp::Reverse(edit.start), std::cmp::Reverse(edit.rank)));
+    for edit in ordered {
+        let end = edit.end.min(chars.len());
+        let start = edit.start.min(end);
+        chars.splice(start..end, edit.replacement.chars());
     }
     chars.into_iter().collect()
 }
 
 /// Parse exactly one statement; zero or several is a [`RewriteError`].
-fn single_statement(text: &str, opts: &Options) -> Result<Statement, RewriteError> {
+pub(crate) fn single_statement(text: &str, opts: &Options) -> Result<Statement, RewriteError> {
     let statements = parse(text, opts)?;
     if statements.len() != 1 {
         return Err(RewriteError::Invalid(format!(
@@ -237,6 +287,21 @@ pub fn rewrite_limit(
     deep: bool,
     opts: &Options,
 ) -> Result<String, RewriteError> {
+    let statement = single_statement(text, opts)?;
+    let edits = plan_limit(text, opts, &statement.node, limit, offset, mode, deep)?;
+    Ok(splice(text, &edits))
+}
+
+/// The edits [`rewrite_limit`] would apply to an already parsed tree.
+pub(crate) fn plan_limit(
+    text: &str,
+    opts: &Options,
+    root: &Node,
+    limit: i64,
+    offset: Option<i64>,
+    mode: &str,
+    deep: bool,
+) -> Result<Vec<Edit>, RewriteError> {
     if mode != "set" && mode != "min" {
         return Err(RewriteError::Invalid(format!(
             "unknown mode {}; expected 'set' or 'min'",
@@ -253,9 +318,7 @@ pub fn rewrite_limit(
             "offset must be a non-negative integer".to_string(),
         ));
     }
-    let statement = single_statement(text, opts)?;
-    let clauses: Vec<Node> = statement
-        .node
+    let clauses: Vec<Node> = root
         .walk()
         .into_iter()
         .filter(|node| node.kind() == "limitClause")
@@ -269,7 +332,7 @@ pub fn rewrite_limit(
             .collect();
     }
     let tokens = lex_tokens(text, opts);
-    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut edits: Vec<Edit> = Vec::new();
     for clause in &chosen {
         let clause_tokens: Vec<&Token> = tokens
             .iter()
@@ -332,11 +395,15 @@ pub fn rewrite_limit(
         } else {
             format!("{keyword} {limit}")
         };
-        edits.push((clause.start(), clause.end(), replacement));
+        edits.push(Edit::replace(
+            clause.start(),
+            clause.end(),
+            replacement,
+            "limitClause",
+        ));
     }
     if chosen.is_empty() {
-        let has_query_organization = statement
-            .node
+        let has_query_organization = root
             .walk()
             .iter()
             .any(|node| node.kind() == "queryOrganization");
@@ -345,14 +412,14 @@ pub fn rewrite_limit(
                 "this statement does not support LIMIT".to_string(),
             ));
         }
-        let insert_at = tail_offset(text, opts, &statement.node);
+        let insert_at = tail_offset(text, opts, root);
         let addition = match offset {
             Some(value) => format!(" limit {value}, {limit}"),
             None => format!(" limit {limit}"),
         };
-        edits.push((insert_at, insert_at, addition));
+        edits.push(Edit::insert(insert_at, addition, "limitClause"));
     }
-    Ok(splice(text, &edits))
+    Ok(edits)
 }
 
 // ---------------------------------------------------------------------------
@@ -443,11 +510,32 @@ fn rewrite_star(
                 "the allow list is empty, the wildcard cannot be expanded".to_string(),
             ));
         }
-        let rendered: Vec<String> = names.iter().map(|name| format!("{prefix}{name}")).collect();
+        // A name that already carries a qualifier is used verbatim; only bare
+        // names inherit the wildcard's qualifier, so "e.*" + "e.id" stays
+        // "e.id" instead of becoming "e.e.id".
+        let rendered: Vec<String> = names
+            .iter()
+            .map(|name| {
+                if name.contains('.') {
+                    name.clone()
+                } else {
+                    format!("{prefix}{name}")
+                }
+            })
+            .collect();
         return Ok(rendered.join(", "));
     }
     let deny = deny.expect("exactly one of allow/deny");
-    let denied: Vec<String> = deny.iter().map(|name| unquote(name)).collect();
+    // Inside "except (...)" the qualifier is implied by the wildcard, so it
+    // must not be repeated ("e.* except (e.salary)" is not valid Doris).
+    let denied: Vec<String> = deny
+        .iter()
+        .map(|name| unquote(name))
+        .map(|name| match name.strip_prefix(&prefix) {
+            Some(rest) if !prefix.is_empty() => rest.to_string(),
+            _ => name,
+        })
+        .collect();
     if denied.is_empty() {
         return Ok(item.text());
     }
@@ -500,6 +588,19 @@ pub fn rewrite_select(
     deep: bool,
     opts: &Options,
 ) -> Result<String, RewriteError> {
+    let statement = single_statement(text, opts)?;
+    let edits = plan_select(text, &statement.node, allow, deny, deep)?;
+    Ok(splice(text, &edits))
+}
+
+/// The edits [`rewrite_select`] would apply to an already parsed tree.
+pub(crate) fn plan_select(
+    text: &str,
+    root: &Node,
+    allow: Option<&[&str]>,
+    deny: Option<&[&str]>,
+    deep: bool,
+) -> Result<Vec<Edit>, RewriteError> {
     if allow.is_none() == deny.is_none() {
         return Err(RewriteError::Invalid(
             "pass exactly one of allow= or deny=".to_string(),
@@ -521,9 +622,7 @@ pub fn rewrite_select(
             .map(|name| normalize_column(name))
             .collect::<Vec<String>>()
     });
-    let statement = single_statement(text, opts)?;
-    let mut clauses: Vec<Node> = statement
-        .node
+    let mut clauses: Vec<Node> = root
         .walk()
         .into_iter()
         .filter(|node| node.kind() == "selectClause")
@@ -538,7 +637,7 @@ pub fn rewrite_select(
         clauses.retain(|clause| clause.depth() == min_depth);
     }
     let chars = chars(text);
-    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut edits: Vec<Edit> = Vec::new();
     for clause in &clauses {
         let (seq, items) = select_list_region(clause);
         let Some(seq) = seq else { continue };
@@ -588,14 +687,19 @@ pub fn rewrite_select(
                 "all select items would be removed".to_string(),
             ));
         }
-        edits.push((seq.start(), seq.end(), rendered.join(", ")));
+        edits.push(Edit::replace(
+            seq.start(),
+            seq.end(),
+            rendered.join(", "),
+            "selectClause",
+        ));
     }
     if edits.is_empty() {
         return Err(RewriteError::Invalid(
             "no select list to rewrite".to_string(),
         ));
     }
-    Ok(splice(text, &edits))
+    Ok(edits)
 }
 
 // ---------------------------------------------------------------------------
@@ -632,6 +736,20 @@ pub fn rewrite_where(
     deep: bool,
     opts: &Options,
 ) -> Result<String, RewriteError> {
+    let statement = single_statement(text, opts)?;
+    let edits = plan_where(text, opts, &statement.node, allow, deny, deep)?;
+    Ok(splice(text, &edits))
+}
+
+/// The edits [`rewrite_where`] would apply to an already parsed tree.
+pub(crate) fn plan_where(
+    text: &str,
+    opts: &Options,
+    root: &Node,
+    allow: Option<&[&str]>,
+    deny: Option<&[&str]>,
+    deep: bool,
+) -> Result<Vec<Edit>, RewriteError> {
     if allow.is_none() && deny.is_none() {
         return Err(RewriteError::Invalid("pass allow= or deny=".to_string()));
     }
@@ -666,15 +784,14 @@ pub fn rewrite_where(
         );
     }
     let extra = parts.join(" and ");
-    let statement = single_statement(text, opts)?;
-    let hosts = outer_of(&statement.node, is_where_host, deep);
+    let hosts = outer_of(root, is_where_host, deep);
     if hosts.is_empty() {
         return Err(RewriteError::Invalid(
             "the statement has no query or DML target for WHERE".to_string(),
         ));
     }
     let chars = chars(text);
-    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut edits: Vec<Edit> = Vec::new();
     for host in &hosts {
         let where_node = host
             .nodes()
@@ -701,7 +818,12 @@ pub fn rewrite_where(
                     .to_string(),
             };
             let replacement = format!("{keyword} ({old}) and ({extra})");
-            edits.push((where_node.start(), where_node.end(), replacement));
+            edits.push(Edit::replace(
+                where_node.start(),
+                where_node.end(),
+                replacement,
+                "whereClause",
+            ));
         } else {
             let mut insert_at = tail_offset(text, opts, host);
             let mut before_clause = false;
@@ -723,8 +845,12 @@ pub fn rewrite_where(
                 " "
             };
             let trail = if before_clause { " " } else { "" };
-            edits.push((insert_at, insert_at, format!("{lead}where {extra}{trail}")));
+            edits.push(Edit::insert(
+                insert_at,
+                format!("{lead}where {extra}{trail}"),
+                "whereClause",
+            ));
         }
     }
-    Ok(splice(text, &edits))
+    Ok(edits)
 }

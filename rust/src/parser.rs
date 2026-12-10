@@ -177,7 +177,7 @@ impl Vm {
             if token.text.is_empty() {
                 "unexpected end of input".to_string()
             } else {
-                format!("unexpected input {:?}", token.text)
+                format!("unexpected input {}", crate::error::py_repr(&token.text))
             }
         });
         ParseError {

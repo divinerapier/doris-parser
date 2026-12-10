@@ -529,6 +529,35 @@ def test_error_corpus() -> None:
         pytest.fail("error corpus failures:\n" + "\n".join(failures[:8]), pytrace=False)
 
 
+def test_parse_error_text_is_pinned() -> None:
+    """The rendered text is part of the contract: all three runtimes agree.
+
+    It carries the message, the position, the capped expectation list and the
+    ``(+N more)`` summary; see ``ParseError.MAX_EXPECTED_IN_MESSAGE``.
+    """
+    with pytest.raises(dp.ParseError) as info:
+        dp.parse("select 1 limit")
+    assert str(info.value) == (
+        "syntax error at line 1:15: unexpected end of input expecting INTEGER_VALUE"
+    )
+
+    with pytest.raises(dp.ParseError) as info:
+        dp.parse("select 1 union")
+    assert str(info.value) == (
+        "syntax error at line 1:15: unexpected end of input "
+        "expecting (, ALL, DISTINCT, SELECT, VALUES"
+    )
+
+    with pytest.raises(dp.ParseError) as info:
+        dp.parse("select )")
+    assert str(info.value) == (
+        "syntax error at line 1:8: unexpected input ')' expecting "
+        "!, (, *, */, +, -, /*, /*+, ?, @, @@, ACTIONS (+409 more)"
+    )
+    assert len(info.value.expected) == 421
+    assert len(info.value.expected) > dp.ParseError.MAX_EXPECTED_IN_MESSAGE
+
+
 def test_parse_one_error_message() -> None:
     with pytest.raises(dp.ParseError) as info:
         sql.parse_one("")

@@ -73,6 +73,49 @@ if dorisparser.IsDorisError(err) {
 }
 ```
 
+## The query view
+
+A parse tree is flat, so `SELECT * FROM (SELECT * FROM t WHERE i = 1) x WHERE o = 2`
+holds two `whereClause` nodes as siblings. `Statement.Where` reports only the
+clause the statement *itself* owns, and `Statement.Query` is the same answer with
+the subqueries attached:
+
+```go
+stmt, _ := sql.ParseOne("SELECT * FROM (SELECT * FROM t WHERE i = 1) x WHERE o = 2", nil)
+fmt.Println(*stmt.Where)                 // WHERE o = 2
+fmt.Println(len(stmt.Node.FindAll("whereClause"))) // 2, the flat tree
+fmt.Println(len(stmt.Query.Subqueries()))          // 1
+fmt.Println(*stmt.Query.Subqueries()[0].Where())   // WHERE i = 1
+```
+
+Ownership is decided by the clause kind: a `whereClause` / `aggClause` /
+`havingClause` / `qualifyClause` sits under the specification it conditions,
+while a `sortClause` / `limitClause` belongs to the `queryOrganization` around
+it. Crossing a scope barrier (`relationPrimary`, `cte`, `insertTable`,
+`insertValues`) abandons the candidate, so a window's `ORDER BY` is never
+mistaken for the statement's. `Query.Find` / `Query.FindAll` are the structural
+escape hatch: they ignore ownership and report what is in the tree.
+
+## Rewriting
+
+`sql.RewriteLimit`, `sql.RewriteSelect` and `sql.RewriteWhere` parse once and
+splice the source text, so keyword case, comments and whitespace outside the
+rewritten range survive. `sql.Rewrite` is the same three in one parse:
+
+```go
+out, err := sql.Rewrite("select a, b, c from t", nil).
+	Select().Allow("a", "b").
+	Where().Deny("region = 'x'").
+	Limit(100).Set(nil).
+	SQL()
+// select a, b from t where not (region = 'x') limit 100
+```
+
+Each stage type is also the grammar constraint — `Select()` yields a stage with
+`Allow`/`Deny`, `Limit()` yields `Set`/`Min` — and the edits land in clause order,
+so the call order does not change the result. Calling a stage twice is a
+`*sql.RewriteError` rather than a second edit.
+
 ## Hints
 
 The high-level package (`github.com/divinerapier/doris-parser/go/sql`) reads and
@@ -95,6 +138,20 @@ sql.SetHint("select 1", "BROADCAST", nil, nil)  // select /*+ BROADCAST */ 1
 go run ./cmd/dorisparser -rule query "select 1 + 2"
 echo "select 1" | go run ./cmd/dorisparser -json
 ```
+
+## Examples
+
+```sh
+cd ../examples/go
+go run ./01_raw          # tokens, entry rules, the parse tree
+go run ./02_high_level   # statements, tables, columns, hints
+go run ./03_rewrite      # limit / column / row rewriting
+```
+
+`examples/go` is its own module with a `replace` directive pointing at `../go`,
+so it consumes this package exactly as an outside project would.  Its three
+programs print the same text as the Python and Rust examples; `make examples`
+from the repository root checks that.
 
 ## Test
 
