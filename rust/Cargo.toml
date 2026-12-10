@@ -1,0 +1,14 @@
+[package]
+name = "doris-parser"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Dependency-free Apache Doris SQL parser (table driven runtime)"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "doris_parser"
+path = "src/lib.rs"
+
+[dependencies]

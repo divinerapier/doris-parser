@@ -1,0 +1,15 @@
+doris-parser
+Copyright 2025 doris-parser contributors
+
+This product includes software developed at The Apache Software Foundation
+(http://www.apache.org/):
+
+  * grammar/DorisLexer.g4 and grammar/DorisParser.g4 are the Nereids SQL
+    grammar of Apache Doris, taken from
+    https://github.com/apache/doris (fe/fe-core/src/main/antlr4/org/apache/doris/nereids)
+    commit 9da919af700d94a4f152e9fb1b0ede5de716ddac, licensed under the
+    Apache License, Version 2.0.
+
+The generated parse tables in python/doris_parser/_tables.py,
+go/tables_gen.go and rust/src/tables_gen.rs are derived from those grammar
+files and carry the same license.

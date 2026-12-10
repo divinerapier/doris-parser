@@ -1,0 +1,11 @@
+{
+  "fe": {
+    "source": "fe",
+    "cases": 2252,
+    "cases_file": "testdata/official/fe-cases.txt",
+    "expected_file": "testdata/official/fe-expected.txt",
+    "accepted": 2122,
+    "rejected": 130,
+    "tree_format": "full"
+  }
+}
