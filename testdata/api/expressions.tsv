@@ -1,0 +1,41 @@
+1		1
+'a'		'a'
+a	a	a
+a.b	a.b	a.b
+a.b.c	a.b.c	a.b.c
+`a b`	`a b`	`a b`
+a + 1	a	a + 1
+a + b * c - d / e % f	abcdef	a + b * c - d / e % f
+a and b or c	abc	a and b or c
+not a	a	not a
+-a + b	ab	-a + b
+~a & b | c	abc	~a & b | c
+a || b	ab	a || b
+a = b	ab	a = b
+a between 1 and 2	a	a between 1 and 2
+a in (1, 2, 3)	a	a in (1, 2, 3)
+a like 'x%'	a	a like 'x%'
+a is null	a	a is null
+a is not null	a	a is not null
+case when a > 1 then 1 else 0 end	a	case when a > 1 then 1 else 0 end
+cast(a as int)	a	cast(a as int)
+f(a)	a	f(a)
+f(a, b, c)	abc	f(a, b, c)
+f(a) [1]	a	f(a) [1]
+f(g(h(a.b)))	a.b	f(g(h(a.b)))
+count(*)		count(*)
+count(distinct a)	a	count(distinct a)
+a[1]	a	a[1]
+a[1:2]	a	a[1:2]
+m['k'].f	m['k'].fm	m['k'].f
+x || 'a'	x	x || 'a'
+x in (1, 2)	x	x in (1, 2)
+interval 1 day		interval 1 day
+current_date		current_date
+now()		now()
+a + interval 1 day	a	a + interval 1 day
+1 + f(b.c) * t.x.y	b.ct.x.y	1 + f(b.c) * t.x.y
+array_map(x -> x + 1, arr)	xarr	array_map(x -> x + 1, arr)
+(a + b) * c	abc	(a + b) * c
+exists (select 1 from u)		exists (select 1 from u)
+(select max(x) from u)	x	(select max(x) from u)

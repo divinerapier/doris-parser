@@ -1,0 +1,25 @@
+select from	1	8
+select * from	1	14
+select * from t where	1	22
+select 1 +	1	11
+select (1	1	10
+selec 1	1	1
+create table	1	13
+create table t (	1	17
+insert into	1	12
+update t set	1	13
+delete from	1	12
+drop	1	5
+select 1 2	1	8
+select * from t group	1	22
+select * from t order by	1	25
+select * from t limit	1	22
+select case when 1 then 2	1	26
+with c as (select 1	1	20
+select * from t where a in	1	27
+select 1;\nselect * from	2	14
+select `unterminated	1	8
+select 'unterminated	1	8
+select * from 1	1	15
+values (1	1	10
+@@@	1	1

@@ -1,0 +1,728 @@
+//! Span-splicing SQL rewrites: `LIMIT`, `SELECT` list and `WHERE`.
+//!
+//! A rewrite never re-prints the statement: it looks the target node up in the
+//! parsed tree and replaces only that source range, so case, comments and
+//! whitespace everywhere else are preserved.  Exactly one statement is
+//! required, and a syntax error is surfaced as [`RewriteError::Parse`].
+//!
+//! All offsets are **code point** offsets, so edits are applied to a `Vec<char>`
+//! view of the source (never to byte indices).
+//!
+//! ```
+//! use doris_parser::sql::{rewrite_limit, rewrite_select, rewrite_where, Options};
+//!
+//! let opts = Options::default();
+//! assert_eq!(
+//!     rewrite_limit("select * from t limit 10", 5, None, "set", false, &opts).unwrap(),
+//!     "select * from t limit 5"
+//! );
+//! assert_eq!(
+//!     rewrite_select("select * from t", Some(&["a", "b"][..]), None, false, &opts).unwrap(),
+//!     "select a, b from t"
+//! );
+//! assert_eq!(
+//!     rewrite_where("select * from t", None, Some(&["k = 1"][..]), false, &opts).unwrap(),
+//!     "select * from t where not (k = 1)"
+//! );
+//! ```
+
+use std::fmt;
+
+use crate::{ParseError, Token};
+
+use super::node::Node;
+use super::text::{chars, slice, unquote};
+use super::{lex_tokens, parse, Options, Statement};
+
+/// Raised when a rewrite cannot be applied to the given SQL.
+///
+/// The [`RewriteError::Parse`] variant surfaces a syntax error unchanged, so
+/// callers can tell "bad SQL" apart from "nothing to rewrite".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RewriteError {
+    /// Parsing the input failed.
+    Parse(ParseError),
+    /// The rewrite does not apply (message identical to the Python reference).
+    Invalid(String),
+}
+
+impl fmt::Display for RewriteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RewriteError::Parse(error) => write!(f, "{error}"),
+            RewriteError::Invalid(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for RewriteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            RewriteError::Parse(error) => Some(error),
+            RewriteError::Invalid(_) => None,
+        }
+    }
+}
+
+impl From<ParseError> for RewriteError {
+    fn from(error: ParseError) -> RewriteError {
+        RewriteError::Parse(error)
+    }
+}
+
+/// Clauses that follow `WHERE` inside a query, in the order used to insert.
+const FOLLOWING_CLAUSES: [&str; 6] = [
+    "aggClause",
+    "havingClause",
+    "qualifyClause",
+    "sortClause",
+    "limitClause",
+    "queryOrganization",
+];
+
+// ---------------------------------------------------------------------------
+// shared helpers
+// ---------------------------------------------------------------------------
+
+/// Apply `(start, end, replacement)` edits from the end of the text.
+///
+/// The sort is stable and descending by start, exactly like the Python
+/// reference, so edits never shift the offsets of the ones still to apply.
+fn splice(text: &str, edits: &[(usize, usize, String)]) -> String {
+    if edits.is_empty() {
+        return text.to_string();
+    }
+    let mut chars = chars(text);
+    let mut ordered = edits.to_vec();
+    ordered.sort_by_key(|edit| std::cmp::Reverse(edit.0));
+    for (start, end, replacement) in ordered {
+        let end = end.min(chars.len());
+        let start = start.min(end);
+        chars.splice(start..end, replacement.chars());
+    }
+    chars.into_iter().collect()
+}
+
+/// Parse exactly one statement; zero or several is a [`RewriteError`].
+fn single_statement(text: &str, opts: &Options) -> Result<Statement, RewriteError> {
+    let statements = parse(text, opts)?;
+    if statements.len() != 1 {
+        return Err(RewriteError::Invalid(format!(
+            "expected exactly one statement, found {}",
+            statements.len()
+        )));
+    }
+    Ok(statements.into_iter().next().expect("length checked"))
+}
+
+/// Offset just after the last default-channel token of `node`.
+fn tail_offset(text: &str, opts: &Options, node: &Node) -> usize {
+    let mut tail = node.start();
+    for token in lex_tokens(text, opts) {
+        if token.kind == 0 || token.channel != 0 {
+            continue;
+        }
+        let end = token.end();
+        if node.start() <= token.start && end <= node.end() {
+            tail = tail.max(end);
+        }
+    }
+    tail
+}
+
+/// Last dotted part of `name`, unquoted and lowercased.
+fn normalize_column(name: &str) -> String {
+    name.trim()
+        .split('.')
+        .map(unquote)
+        .next_back()
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+/// The outermost nodes matching `predicate` (all of them when `deep`).
+fn outer_of(node: &Node, predicate: fn(&Node) -> bool, deep: bool) -> Vec<Node> {
+    let found: Vec<Node> = node.walk().into_iter().filter(predicate).collect();
+    if deep || found.is_empty() {
+        return found;
+    }
+    let outermost: Vec<Node> = found
+        .iter()
+        .filter(|item| !item.ancestors().iter().any(predicate))
+        .cloned()
+        .collect();
+    if outermost.is_empty() {
+        found
+    } else {
+        outermost
+    }
+}
+
+/// Whether `node` is a query or DML statement that owns a `WHERE`.
+fn is_where_host(node: &Node) -> bool {
+    matches!(node.kind(), "querySpecification" | "delete" | "update")
+        || (node.kind() == "supportedDmlStatement"
+            && matches!(node.alt(), Some("delete") | Some("update")))
+}
+
+/// Python `repr()` of a string, used for the unknown-mode message.
+fn python_repr(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::new();
+    out.push(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ if ch == quote => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+/// The `int()` text of an integer token, if it parses.
+fn integer_at(tokens: &[&Token], index: usize) -> Option<i64> {
+    tokens
+        .get(index)
+        .and_then(|token| token.text.parse::<i64>().ok())
+}
+
+/// Render an optional integer like a Python f-string (`None` included).
+fn optional_integer(value: Option<i64>) -> String {
+    value.map_or_else(|| "None".to_string(), |value| value.to_string())
+}
+
+// ---------------------------------------------------------------------------
+// LIMIT
+// ---------------------------------------------------------------------------
+
+/// Set or shrink the `LIMIT` of a statement.
+///
+/// `mode="set"` replaces the limit with `limit` (and `offset` when given);
+/// `mode="min"` keeps the smaller of the existing and the new limit, preserving
+/// an existing offset.  A statement without a limit gets one.  With `deep`, the
+/// nested subquery limits are rewritten too.
+///
+/// ```
+/// use doris_parser::sql::{rewrite_limit, Options};
+///
+/// let opts = Options::default();
+/// assert_eq!(
+///     rewrite_limit("select * from t", 5, Some(3), "set", false, &opts).unwrap(),
+///     "select * from t limit 3, 5"
+/// );
+/// assert_eq!(
+///     rewrite_limit("select * from t limit 2, 10", 5, None, "min", false, &opts).unwrap(),
+///     "select * from t limit 2, 5"
+/// );
+/// ```
+pub fn rewrite_limit(
+    text: &str,
+    limit: i64,
+    offset: Option<i64>,
+    mode: &str,
+    deep: bool,
+    opts: &Options,
+) -> Result<String, RewriteError> {
+    if mode != "set" && mode != "min" {
+        return Err(RewriteError::Invalid(format!(
+            "unknown mode {}; expected 'set' or 'min'",
+            python_repr(mode)
+        )));
+    }
+    if limit < 0 {
+        return Err(RewriteError::Invalid(
+            "limit must be a non-negative integer".to_string(),
+        ));
+    }
+    if offset.is_some_and(|value| value < 0) {
+        return Err(RewriteError::Invalid(
+            "offset must be a non-negative integer".to_string(),
+        ));
+    }
+    let statement = single_statement(text, opts)?;
+    let clauses: Vec<Node> = statement
+        .node
+        .walk()
+        .into_iter()
+        .filter(|node| node.kind() == "limitClause")
+        .collect();
+    let mut chosen = Vec::new();
+    if !clauses.is_empty() {
+        let min_depth = clauses.iter().map(Node::depth).min().expect("not empty");
+        chosen = clauses
+            .into_iter()
+            .filter(|clause| deep || clause.depth() == min_depth)
+            .collect();
+    }
+    let tokens = lex_tokens(text, opts);
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    for clause in &chosen {
+        let clause_tokens: Vec<&Token> = tokens
+            .iter()
+            .filter(|token| {
+                token.kind != 0
+                    && token.channel == 0
+                    && clause.start() <= token.start
+                    && token.end() <= clause.end()
+            })
+            .collect();
+        let keyword = clause_tokens
+            .first()
+            .map(|token| token.text.clone())
+            .unwrap_or_else(|| "limit".to_string());
+        let integers: Vec<&Token> = clause_tokens
+            .iter()
+            .copied()
+            .filter(|token| token.name == "INTEGER_VALUE")
+            .collect();
+        let upper: Vec<String> = clause_tokens
+            .iter()
+            .map(|token| token.text.to_uppercase())
+            .collect();
+        let offset_index = upper.iter().position(|text| text == "OFFSET");
+        let has_offset_kw = offset_index.is_some();
+        let has_comma = clause_tokens.iter().any(|token| token.text == ",");
+        let mut offset_keyword = "offset".to_string();
+        let mut existing_count: Option<i64> = None;
+        let mut existing_offset: Option<i64> = None;
+        if let Some(index) = offset_index {
+            offset_keyword = clause_tokens[index].text.clone();
+            existing_count = integer_at(&integers, 0);
+            existing_offset = integer_at(&integers, 1);
+        } else if has_comma {
+            existing_offset = integer_at(&integers, 0);
+            existing_count = integer_at(&integers, 1);
+        } else if !integers.is_empty() {
+            existing_count = integer_at(&integers, 0);
+        }
+        let replacement = if mode == "min" {
+            let existing = existing_count.ok_or_else(|| {
+                RewriteError::Invalid("the existing LIMIT is not an integer literal".to_string())
+            })?;
+            let new_count = existing.min(limit);
+            if has_offset_kw {
+                format!(
+                    "{keyword} {new_count} {offset_keyword} {}",
+                    optional_integer(existing_offset)
+                )
+            } else if has_comma {
+                format!(
+                    "{keyword} {}, {new_count}",
+                    optional_integer(existing_offset)
+                )
+            } else {
+                format!("{keyword} {new_count}")
+            }
+        } else if let Some(value) = offset {
+            format!("{keyword} {value}, {limit}")
+        } else {
+            format!("{keyword} {limit}")
+        };
+        edits.push((clause.start(), clause.end(), replacement));
+    }
+    if chosen.is_empty() {
+        let has_query_organization = statement
+            .node
+            .walk()
+            .iter()
+            .any(|node| node.kind() == "queryOrganization");
+        if !has_query_organization {
+            return Err(RewriteError::Invalid(
+                "this statement does not support LIMIT".to_string(),
+            ));
+        }
+        let insert_at = tail_offset(text, opts, &statement.node);
+        let addition = match offset {
+            Some(value) => format!(" limit {value}, {limit}"),
+            None => format!(" limit {limit}"),
+        };
+        edits.push((insert_at, insert_at, addition));
+    }
+    Ok(splice(text, &edits))
+}
+
+// ---------------------------------------------------------------------------
+// SELECT list
+// ---------------------------------------------------------------------------
+
+/// The list region of one `selectClause` and its direct `namedExpression` items.
+fn select_list_region(clause: &Node) -> (Option<Node>, Vec<Node>) {
+    match clause
+        .walk()
+        .into_iter()
+        .find(|node| node.kind() == "namedExpressionSeq")
+    {
+        None => (None, Vec::new()),
+        Some(seq) => {
+            let items = seq
+                .nodes()
+                .into_iter()
+                .filter(|child| child.kind() == "namedExpression")
+                .collect();
+            (Some(seq), items)
+        }
+    }
+}
+
+/// The `star` alternative carried by one select item, if any.
+fn star_of(named: &Node) -> Option<Node> {
+    for child in named.nodes() {
+        if child.kind() != "expression" {
+            continue;
+        }
+        if let Some(star) = child
+            .walk()
+            .into_iter()
+            .find(|node| node.alt() == Some("star"))
+        {
+            return Some(star);
+        }
+    }
+    None
+}
+
+/// Outermost column references of one select item, normalized and deduplicated.
+fn item_columns(named: &Node) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for node in named.walk() {
+        if node.kind() != "primaryExpression" {
+            continue;
+        }
+        if !matches!(node.alt(), Some("columnReference") | Some("dereference")) {
+            continue;
+        }
+        if let Some(parent) = node.parent() {
+            if parent.kind() == "primaryExpression"
+                && matches!(parent.alt(), Some("columnReference") | Some("dereference"))
+            {
+                continue;
+            }
+        }
+        let key = normalize_column(&node.text());
+        if !key.is_empty() && !out.contains(&key) {
+            out.push(key);
+        }
+    }
+    out
+}
+
+/// Expand or `except`-annotate one wildcard item.
+fn rewrite_star(
+    chars: &[char],
+    item: &Node,
+    star: &Node,
+    allow: Option<&[String]>,
+    deny: Option<&[String]>,
+) -> Result<String, RewriteError> {
+    let qualifier = star
+        .nodes()
+        .into_iter()
+        .find(|node| node.kind() == "qualifiedName");
+    let prefix = match qualifier {
+        Some(qualifier) => format!("{}.", qualifier.text()),
+        None => String::new(),
+    };
+    if let Some(allow) = allow {
+        let names: Vec<String> = allow.iter().map(|name| unquote(name)).collect();
+        if names.is_empty() {
+            return Err(RewriteError::Invalid(
+                "the allow list is empty, the wildcard cannot be expanded".to_string(),
+            ));
+        }
+        let rendered: Vec<String> = names.iter().map(|name| format!("{prefix}{name}")).collect();
+        return Ok(rendered.join(", "));
+    }
+    let deny = deny.expect("exactly one of allow/deny");
+    let denied: Vec<String> = deny.iter().map(|name| unquote(name)).collect();
+    if denied.is_empty() {
+        return Ok(item.text());
+    }
+    let existing = star
+        .nodes()
+        .into_iter()
+        .find(|node| node.kind() == "exceptOrReplace" && node.alt() == Some("except"));
+    let Some(existing) = existing else {
+        return Ok(format!("{} except ({})", item.text(), denied.join(", ")));
+    };
+    let current = existing
+        .walk()
+        .into_iter()
+        .find(|node| node.kind() == "namedExpressionSeq")
+        .map(|seq| seq.text())
+        .unwrap_or_default();
+    let replacement = format!("except ({current}, {})", denied.join(", "));
+    Ok(format!(
+        "{}{}{}",
+        slice(chars, item.start(), existing.start()),
+        replacement,
+        slice(chars, existing.end(), item.end())
+    ))
+}
+
+/// Filter the select list by column permissions.
+///
+/// `allow` keeps only items whose columns are all allowed (an intersection);
+/// `deny` removes items touching a denied column (a difference).  A wildcard is
+/// expanded to the allow list, or becomes `* except (denied...)`.  With `deep`,
+/// the nested subquery select lists are rewritten too.
+///
+/// ```
+/// use doris_parser::sql::{rewrite_select, Options};
+///
+/// let opts = Options::default();
+/// assert_eq!(
+///     rewrite_select("select * from t", Some(&["a", "b"][..]), None, false, &opts).unwrap(),
+///     "select a, b from t"
+/// );
+/// assert_eq!(
+///     rewrite_select("select * from t", None, Some(&["a"][..]), false, &opts).unwrap(),
+///     "select * except (a) from t"
+/// );
+/// ```
+pub fn rewrite_select(
+    text: &str,
+    allow: Option<&[&str]>,
+    deny: Option<&[&str]>,
+    deep: bool,
+    opts: &Options,
+) -> Result<String, RewriteError> {
+    if allow.is_none() == deny.is_none() {
+        return Err(RewriteError::Invalid(
+            "pass exactly one of allow= or deny=".to_string(),
+        ));
+    }
+    let allow_norm: Option<Vec<String>> =
+        allow.map(|names| names.iter().copied().map(unquote).collect());
+    let deny_norm: Option<Vec<String>> =
+        deny.map(|names| names.iter().copied().map(unquote).collect());
+    let allow_set: Option<Vec<String>> = allow_norm.as_ref().map(|names| {
+        names
+            .iter()
+            .map(|name| normalize_column(name))
+            .collect::<Vec<String>>()
+    });
+    let deny_set: Option<Vec<String>> = deny_norm.as_ref().map(|names| {
+        names
+            .iter()
+            .map(|name| normalize_column(name))
+            .collect::<Vec<String>>()
+    });
+    let statement = single_statement(text, opts)?;
+    let mut clauses: Vec<Node> = statement
+        .node
+        .walk()
+        .into_iter()
+        .filter(|node| node.kind() == "selectClause")
+        .collect();
+    if clauses.is_empty() {
+        return Err(RewriteError::Invalid(
+            "the statement has no select list".to_string(),
+        ));
+    }
+    if !deep {
+        let min_depth = clauses.iter().map(Node::depth).min().expect("not empty");
+        clauses.retain(|clause| clause.depth() == min_depth);
+    }
+    let chars = chars(text);
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    for clause in &clauses {
+        let (seq, items) = select_list_region(clause);
+        let Some(seq) = seq else { continue };
+        if items.is_empty() {
+            continue;
+        }
+        let mut rendered: Vec<String> = Vec::new();
+        for item in &items {
+            if let Some(star) = star_of(item) {
+                rendered.push(rewrite_star(
+                    &chars,
+                    item,
+                    &star,
+                    allow_norm.as_deref(),
+                    deny_norm.as_deref(),
+                )?);
+                continue;
+            }
+            let columns = item_columns(item);
+            let alias = item
+                .nodes()
+                .into_iter()
+                .find(|child| child.kind() == "identifierOrText")
+                .map(|child| normalize_column(&child.text()));
+            if let Some(allow_set) = &allow_set {
+                // readable when the alias is allowed or every referenced column is
+                let by_alias = alias
+                    .as_ref()
+                    .is_some_and(|alias| allow_set.contains(alias));
+                let by_columns = columns.iter().all(|column| allow_set.contains(column));
+                if !by_alias && !by_columns {
+                    continue;
+                }
+                rendered.push(item.text());
+            } else {
+                let deny_set = deny_set.as_ref().expect("exactly one of allow/deny");
+                let denied = alias.as_ref().is_some_and(|alias| deny_set.contains(alias))
+                    || columns.iter().any(|column| deny_set.contains(column));
+                if denied {
+                    continue;
+                }
+                rendered.push(item.text());
+            }
+        }
+        if rendered.is_empty() {
+            return Err(RewriteError::Invalid(
+                "all select items would be removed".to_string(),
+            ));
+        }
+        edits.push((seq.start(), seq.end(), rendered.join(", ")));
+    }
+    if edits.is_empty() {
+        return Err(RewriteError::Invalid(
+            "no select list to rewrite".to_string(),
+        ));
+    }
+    Ok(splice(text, &edits))
+}
+
+// ---------------------------------------------------------------------------
+// WHERE
+// ---------------------------------------------------------------------------
+
+/// And a row-permission predicate into every target `WHERE`.
+///
+/// `allow` conditions are OR-ed together (the rows the user may see), `deny`
+/// conditions are AND-ed as negations (the rows the user may not see); both are
+/// combined with the existing condition.  Targets without a `WHERE` get one,
+/// inserted before the following clause.  With `deep`, every nested query is a
+/// target too.
+///
+/// ```
+/// use doris_parser::sql::{rewrite_where, Options};
+///
+/// let opts = Options::default();
+/// assert_eq!(
+///     rewrite_where("select * from t where k = 1", None, Some(&["k = 2"][..]), false, &opts)
+///         .unwrap(),
+///     "select * from t where (k = 1) and (not (k = 2))"
+/// );
+/// assert_eq!(
+///     rewrite_where("select a from t group by a", Some(&["k > 0"][..]), None, false, &opts)
+///         .unwrap(),
+///     "select a from t where (k > 0) group by a"
+/// );
+/// ```
+pub fn rewrite_where(
+    text: &str,
+    allow: Option<&[&str]>,
+    deny: Option<&[&str]>,
+    deep: bool,
+    opts: &Options,
+) -> Result<String, RewriteError> {
+    if allow.is_none() && deny.is_none() {
+        return Err(RewriteError::Invalid("pass allow= or deny=".to_string()));
+    }
+    let allow_list: Vec<String> = allow
+        .unwrap_or(&[])
+        .iter()
+        .filter(|condition| !condition.trim().is_empty())
+        .map(|condition| (*condition).to_string())
+        .collect();
+    let deny_list: Vec<String> = deny
+        .unwrap_or(&[])
+        .iter()
+        .filter(|condition| !condition.trim().is_empty())
+        .map(|condition| (*condition).to_string())
+        .collect();
+    if allow_list.is_empty() && deny_list.is_empty() {
+        return Err(RewriteError::Invalid(
+            "the condition list is empty".to_string(),
+        ));
+    }
+    let mut parts: Vec<String> = Vec::new();
+    if !allow_list.is_empty() {
+        parts.push(format!("({})", allow_list.join(") or (")));
+    }
+    if !deny_list.is_empty() {
+        parts.push(
+            deny_list
+                .iter()
+                .map(|condition| format!("not ({condition})"))
+                .collect::<Vec<String>>()
+                .join(" and "),
+        );
+    }
+    let extra = parts.join(" and ");
+    let statement = single_statement(text, opts)?;
+    let hosts = outer_of(&statement.node, is_where_host, deep);
+    if hosts.is_empty() {
+        return Err(RewriteError::Invalid(
+            "the statement has no query or DML target for WHERE".to_string(),
+        ));
+    }
+    let chars = chars(text);
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    for host in &hosts {
+        let where_node = host
+            .nodes()
+            .into_iter()
+            .find(|child| child.kind() == "whereClause");
+        if let Some(where_node) = where_node {
+            let where_text = where_node.text();
+            let keyword = where_text
+                .split_whitespace()
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            let expression = where_node
+                .nodes()
+                .into_iter()
+                .find(|child| child.kind() == "booleanExpression");
+            let old = match expression {
+                Some(expression) => expression.text(),
+                None => where_text
+                    .chars()
+                    .skip(keyword.chars().count())
+                    .collect::<String>()
+                    .trim()
+                    .to_string(),
+            };
+            let replacement = format!("{keyword} ({old}) and ({extra})");
+            edits.push((where_node.start(), where_node.end(), replacement));
+        } else {
+            let mut insert_at = tail_offset(text, opts, host);
+            let mut before_clause = false;
+            let following = host
+                .nodes()
+                .into_iter()
+                .filter(|child| {
+                    FOLLOWING_CLAUSES.contains(&child.kind()) && child.start() < child.end()
+                })
+                .map(|child| child.start())
+                .min();
+            if let Some(start) = following {
+                insert_at = start;
+                before_clause = true;
+            }
+            let lead = if insert_at > 0 && chars.get(insert_at - 1) == Some(&' ') {
+                ""
+            } else {
+                " "
+            };
+            let trail = if before_clause { " " } else { "" };
+            edits.push((insert_at, insert_at, format!("{lead}where {extra}{trail}")));
+        }
+    }
+    Ok(splice(text, &edits))
+}

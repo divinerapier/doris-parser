@@ -1,0 +1,24 @@
+select a,b from t where x=1 limit 3	2	select a, b\nfrom t\nwhere x = 1\nlimit 3
+select a,b from t where x=1 limit 3	4	select a, b\nfrom t\nwhere x = 1\nlimit 3
+select a,b from t where x=1 limit 3	0	select a, b\nfrom t\nwhere x = 1\nlimit 3
+select * from t	2	select *\nfrom t
+select 1	2	select 1
+	2	
+   	2	
+select a from (select b from t where c=1) x where d=2	2	select a\nfrom (select b\n  from t\n  where c = 1) x\nwhere d = 2
+select 1 union all select 2	2	select 1\nunion all\nselect 2
+with c as (select 1) select * from c	2	with c as (select 1)\nselect *\nfrom c
+insert into t values (1, 'a')	2	insert into t\nvalues (1, 'a')
+create table t (k int)	2	create table t (k int)
+select 'a  b' as x from t	2	select 'a  b' as x\nfrom t
+SELECT A,B FROM T	2	SELECT A, B\nFROM T
+select a/* c */, b from t	2	select a /* c */, b\nfrom t
+select a, -- c\n b from t	2	select a, -- c\n b\nfrom t
+select f(a,b) from t group by a order by b desc limit 1 offset 2	2	select f (a, b)\nfrom t\ngroup by a\norder by b desc\nlimit 1\noffset 2
+select a from t1 join t2 on t1.k=t2.k where a=1	2	select a\nfrom t1\njoin t2\non t1.k = t2.k\nwhere a = 1
+select (a+b)*c from t	2	select (a + b) * c\nfrom t
+select * from t where (a=1 and b=2) or c=3	2	select *\nfrom t\nwhere (a = 1 and b = 2) or c = 3
+analyze table t with sync	2	analyze table t\nwith sync
+show create table t	2	show create table t
+\tselect\t1\t	2	select 1
+select `a b`, 'c d' from `e f`	2	select `a b`, 'c d'\nfrom `e f`

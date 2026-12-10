@@ -1,0 +1,38 @@
+select 1; select 2; select 3	select 1select 2select 3
+select 1;select 2	select 1select 2
+select 1 ; select 2 ; select 3 ;	select 1select 2select 3
+  select 1 ;  	select 1
+  ;;  select 1 ;; select 2 ;; 	select 1select 2
+	
+   	
+;	
+;;;	
+-- only a comment	
+/* only a comment */	
+select 1; -- after the last one	select 1
+-- leading\nselect 1; select 2	-- leading\nselect 1select 2
+select ';' as s; select 2	select ';' as sselect 2
+select 'a;b' as s, 'c;d' from t; select 2	select 'a;b' as s, 'c;d' from tselect 2
+select 'it''s;' as s; select 2	select 'it''s;' as sselect 2
+select "a;b"; select 2	select "a;b"select 2
+select `a;b` from t; select 2	select `a;b` from tselect 2
+select $$a;b$$; select 2	select $$a;b$$select 2
+select x'3b'; select 2	select x'3b'select 2
+select 1 -- trailing ; comment\n; select 2	select 1 -- trailing ; commentselect 2
+select 1 /* block ; comment */; select 2	select 1 /* block ; comment */select 2
+select /* a; b */ 1; select 2	select /* a; b */ 1select 2
+select (select 1; )	select (select 1; )
+select (select 1); select (select 2)	select (select 1)select (select 2)
+select f(a; b)	select f(a; b)
+select [1; 2]	select [1; 2]
+select 1;\n\nselect 2;\n\nselect 3	select 1select 2select 3
+select 1;\r\nselect 2;\r\n	select 1select 2
+select '中；文' as s; select 2	select '中；文' as sselect 2
+insert into t values (1); update t set k = 2; delete from t; create table t2 (k int)	insert into t values (1)update t set k = 2delete from tcreate table t2 (k int)
+select 1; select 2 ;; select 3	select 1select 2select 3
+select 1	select 1
+SELECT 1;SELECT 2	SELECT 1SELECT 2
+select 1 /*+ SET_VAR(a=1) */ from t; select 2	select 1 /*+ SET_VAR(a=1) */ from tselect 2
+select /*+ SET_VAR(a=';') */ 1; select 2	select /*+ SET_VAR(a=';') */ 1select 2
+select 1; /* trailing block */	select 1
+select 1 ; -- c1\n; select 2 ; -- c2	select 1select 2

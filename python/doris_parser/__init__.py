@@ -11,6 +11,14 @@ no third party dependencies.
 >>> len(tree.find_all("querySpecification"))
 1
 
+This module is the **low-level** layer: it exposes the lexer, the parser VM,
+the raw parse tree and the parse tables, and it can start parsing at any rule
+of ``DorisParser.g4``.
+
+For the ergonomic, sqlglot-style layer (statements, tables/CTEs/columns,
+clause access and formatting) use :mod:`doris_parser.sql`; see
+``docs/high-level-api.md``.
+
 Use :func:`tokenize` to only run the lexer, :func:`parse` to run the full
 grammar against any parser rule, and :func:`parse_statement` /
 :func:`parse_expression` for the common entry points.

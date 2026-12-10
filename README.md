@@ -118,6 +118,66 @@ let tree = doris_parser::parse_with(sql, &Options {
 })?;
 ```
 
+## Two API layers
+
+The libraries expose two clearly separated layers:
+
+| layer | Python | Go | Rust | for |
+| --- | --- | --- | --- | --- |
+| **low-level** | `doris_parser` / `doris_parser.raw` | `dorisparser` (root package) | `doris_parser` (crate root) | any `DorisParser.g4` rule, raw tree, element labels, lexer, parse tables |
+| **high-level** | `doris_parser.sql` | `.../go/sql` | `doris_parser::sql` | statements, read/write tables, CTEs/columns, clauses, splitting, hint CRUD, SQL rewriting, formatting — sqlglot style |
+
+The high-level layer is built exclusively on the low-level one, so the raw
+behaviour never changes.  Contract: [docs/high-level-api.md](docs/high-level-api.md).
+
+```python
+from doris_parser import sql                      # high-level
+stmt = sql.parse_one("select a.k from db.t a where a.v > 1 limit 10")
+stmt.category            # 'SELECT'
+[(t.database, t.name, t.alias) for t in stmt.tables]   # [('db', 't', 'a')]
+stmt.columns[0].name, stmt.limit                       # ('a.k', 'limit 10')
+sql.format_sql("select a,b from t where x=1")          # 'select a, b\nfrom t\nwhere x = 1'
+
+sql.split_sql("select 1; insert into t values (2);")   # ['select 1', 'insert into t values (2)']
+stmt.input_tables, stmt.output_tables                  # read vs write targets
+
+sql.hints("select /*+ SET_VAR(query_timeout=100) */ 1")
+sql.hint_value(src, "query_timeout")                   # '100'
+sql.set_hint_value(src, "query_timeout", "200")        # updated SQL text
+sql.remove_hint(src, "query_timeout")
+sql.clear_hints(src)
+
+sql.rewrite_limit(src, 100)                       # set/replace LIMIT
+sql.rewrite_limit(src, 100, mode="min")           # keep the smaller limit
+sql.rewrite_select(src, allow=["a", "b"])         # column permissions (expands *)
+sql.rewrite_select(src, deny=["secret"])          # * -> * except (secret)
+sql.rewrite_where(src, deny=["region = 'x'"])     # row permissions
+
+from doris_parser import raw                      # low-level, unchanged
+raw.parse("1 + 2", "expressionWithEof")
+raw.tokenize("select 1")
+```
+
+```go
+import "github.com/divinerapier/doris-parser/go/sql"   // high-level
+stmt, err := sql.ParseOne("select a.k from db.t a limit 10", nil)
+stmt.Category                                          // "SELECT"
+_ = sql.FormatSQL("select 1", 2)
+
+import dorisparser "github.com/divinerapier/doris-parser/go"  // low-level
+tree, _ := dorisparser.ParseWith("select 1", dorisparser.Options{Entry: "query"})
+```
+
+```rust
+use doris_parser::sql;                                  // high-level
+let stmt = sql::parse_one("select a.k from db.t a limit 10", &sql::Options::default())?;
+println!("{} {}", stmt.category, stmt.tables[0].name.as_deref().unwrap_or("-"));
+let pretty = sql::format_sql("select 1", 2);
+
+use doris_parser as raw;                                // low-level
+let tree = raw::parse_rule("1 + 2", "expressionWithEof")?;
+```
+
 ## Tree model
 
 Every parser rule becomes a `Node`; tokens are leaves. Nodes carry:
@@ -201,6 +261,7 @@ the same `.g4`) on accept/reject and on the parse tree, and when all three
 runtimes agree with each other.  See [docs/official-corpus.md](docs/official-corpus.md).
 
 ```bash
+make test-api                          # high-level API conformance, three languages
 make test-official                     # Tier 1 in all three languages (offline)
 DORIS_ROOT=../doris make official-baseline   # regenerate baselines (needs java)
 python3 tools/official_runner.py --source fe # cross-language report

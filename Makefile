@@ -8,8 +8,8 @@
 DORIS_ROOT ?= ../doris
 PYTHON ?= python3
 
-.PHONY: generate test test-py test-go test-rust test-official test-official-all \
-        official-baseline fixtures parity fmt clean
+.PHONY: generate test test-py test-go test-rust test-api test-official test-official-all \
+        official-baseline api-corpus fixtures parity fmt clean
 
 generate:
 	$(PYTHON) tools/generate.py build
@@ -25,6 +25,16 @@ test-go:
 
 test-rust:
 	cd rust && cargo test --quiet
+
+# High-level (sqlglot-style) API conformance in all three languages.
+test-api:
+	cd python && $(PYTHON) -m pytest tests/test_api.py -q
+	cd go && go test -count=1 ./sql/...
+	cd rust && cargo test --quiet --test sql_api
+
+# Regenerate testdata/api from the Python reference implementation.
+api-corpus:
+	$(PYTHON) tools/api_cases.py --official 60
 
 # Tier 1: SQL extracted from the Doris FE parser unit tests (checked in).
 test-official:

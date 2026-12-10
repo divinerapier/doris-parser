@@ -1,0 +1,64 @@
+limit-set	select * from t limit 10	5	-	0	select * from t limit 5
+limit-set	select * from t limit 10 offset 3	5	-	0	select * from t limit 5
+limit-set	select * from t limit 3, 10	5	-	0	select * from t limit 5
+limit-set	select * from t	5	-	0	select * from t limit 5
+limit-set	select a from t order by a	1	-	0	select a from t order by a limit 1
+limit-set	select 1 -- trailing	5	-	0	select 1 limit 5 -- trailing
+limit-set	select * from t union all select * from u	5	-	0	select * from t union all select * from u limit 5
+limit-set	select * from (select 1 limit 100) x	5	-	0	select * from (select 1 limit 5) x
+limit-set	select * from (select 1 limit 100) x	5	-	1	select * from (select 1 limit 5) x
+limit-offset	select * from t	5	3	0	select * from t limit 3, 5
+limit-offset	select * from t limit 10	5	3	0	select * from t limit 3, 5
+limit-min	select * from t limit 10	5	-	0	select * from t limit 5
+limit-min	select * from t limit 3	5	-	0	select * from t limit 3
+limit-min	select * from t limit 5	5	-	0	select * from t limit 5
+limit-min	select * from t limit 2, 10	5	-	0	select * from t limit 2, 5
+limit-min	select * from t limit 10 offset 2	4	-	0	select * from t limit 4 offset 2
+limit-min	insert into t select * from u limit 10	5	-	0	insert into t select * from u limit 5
+limit-min	select 1	5	-	0	select 1 limit 5
+limit-set	show tables	5	-	0	!this statement does not support LIMIT
+limit-set	select 1; select 2	5	-	0	!expected exactly one statement, found 2
+select-allow	select a, b, c from t	ab	-	0	select a, b from t
+select-allow	select a, b, c from t	abc	-	0	select a, b, c from t
+select-allow	select a as x, b from t	x	-	0	select a as x from t
+select-allow	select a as x, b from t	a	-	0	select a as x from t
+select-allow	select t.a, u.b from t join u on t.k = u.k	a	-	0	select t.a from t join u on t.k = u.k
+select-allow	select a + b as s, c from t	ab	-	0	select a + b as s from t
+select-allow	select count(*), a from t	a	-	0	select a, a from t
+select-allow	select 1, a from t	a	-	0	select 1, a from t
+select-allow	select * from t	ab	-	0	select a, b from t
+select-allow	select t.* from t	ab	-	0	select t.a, t.b from t
+select-allow	select * from t union all select a, b from u	ab	-	0	select a, b from t union all select a, b from u
+select-allow	select a from (select a, b from t) x	a	-	0	select a from (select a, b from t) x
+select-allow	select a from (select a, b from t) x	a	-	1	select a from (select a from t) x
+select-deny	select a, b, c from t	c	-	0	select a, b from t
+select-deny	select a, b from t	z	-	0	select a, b from t
+select-deny	select a as x, b from t	x	-	0	select b from t
+select-deny	select a + b as s, c from t	a	-	0	select c from t
+select-deny	select * from t	ab	-	0	select * except (a, b) from t
+select-deny	select t.* from t	b	-	0	select t.* except (b) from t
+select-deny	select * except (x) from t	a	-	0	select * except (x, a) from t
+select-deny	select * replace (a + 1 as a) from t	b	-	0	select * replace (a + 1 as a) except (b) from t
+select-deny	select * from t union all select c, d from u	c	-	0	select * except (c) from t union all select d from u
+select-allow	select a, b from t		-	0	!all select items would be removed
+select-allow	insert into t values (1)	a	-	0	!the statement has no select list
+where-allow	select * from t	region = 'cn'	-	0	select * from t where (region = 'cn')
+where-allow	select * from t where k = 1	region = 'cn'	-	0	select * from t where (k = 1) and ((region = 'cn'))
+where-allow	select * from t where k = 1	region = 'cn'region = 'us'	-	0	select * from t where (k = 1) and ((region = 'cn') or (region = 'us'))
+where-allow	select a from t group by a	k > 0	-	0	select a from t where (k > 0) group by a
+where-allow	select a from t order by a	k > 0	-	0	select a from t where (k > 0) order by a
+where-allow	select a from t order by a limit 1	k > 0	-	0	select a from t where (k > 0) order by a limit 1
+where-deny	select * from t	k = 2	-	0	select * from t where not (k = 2)
+where-deny	select * from t where k = 1	k = 2	-	0	select * from t where (k = 1) and (not (k = 2))
+where-deny	select * from t where k = 1	k = 2k = 3	-	0	select * from t where (k = 1) and (not (k = 2) and not (k = 3))
+where-deny	select * from t where k = 1 and j = 2	k = 3	-	0	select * from t where (k = 1 and j = 2) and (not (k = 3))
+where-allow	select a from t union all select a from u	k > 0	-	0	select a from t where (k > 0) union all select a from u where (k > 0)
+where-deny	select a from (select 1) x	k = 1	-	0	select a from (select 1) x where not (k = 1)
+where-deny	select a from (select 1) x	k = 1	-	1	select a from (select 1 where not (k = 1)) x where not (k = 1)
+where-deny	delete from t	k = 1	-	0	delete from t where not (k = 1)
+where-deny	delete from t where x = 1	k = 2	-	0	delete from t where (x = 1) and (not (k = 2))
+where-allow	update t set k = 1	v = 1	-	0	update t set k = 1 where (v = 1)
+where-allow	with c as (select 1) select * from c	k > 0	-	0	with c as (select 1 where (k > 0)) select * from c where (k > 0)
+where-deny	select 1	k = 1	-	0	select 1 where not (k = 1)
+where-allow	show tables	k > 0	-	0	!the statement has no query or DML target for WHERE
+where-deny	select * from t		-	0	!the condition list is empty

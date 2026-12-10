@@ -1,0 +1,44 @@
+select 1	query_timeout	100	-	select /*+ SET_VAR(query_timeout=100) */ 1	select 1	select 1
+select 1	SET_VAR	query_timeout=100	-	select /*+ SET_VAR(SET_VAR=query_timeout=100) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1) */ 1	a	99	1	select /*+ SET_VAR(a=99) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1) */ 1	A	99	1	select /*+ SET_VAR(a=99) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1) */ 1	b	2	-	select /*+ SET_VAR(a=1, b=2) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1, b=2) */ 1	a	5	1	select /*+ SET_VAR(a=5, b=2) */ 1	select /*+ SET_VAR(b=2) */ 1	select 1
+select /*+ SET_VAR(a=1, b=2) */ 1	b	5	2	select /*+ SET_VAR(a=1, b=5) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1 b=2) */ 1	b	5	2	select /*+ SET_VAR(a=1 b=5) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a = 1) */ 1	a	2	1	select /*+ SET_VAR(a =2) */ 1	select 1	select 1
+select /*+ SET_VAR(a=) */ 1	a	2		select /*+ SET_VAR(a=2) */ 1	select 1	select 1
+select /*+ SET_VAR() */ 1	a	2	-	select /*+ SET_VAR(, a=2) */ 1	select /*+ SET_VAR() */ 1	select 1
+select /*+ SET_VAR */ 1	SET_VAR	a=1		select /*+ SET_VAR(SET_VAR=a=1) */ 1	select 1	select 1
+select /*+ SET_VAR(a='x,y') */ 1	a	'z'	'x,y'	select /*+ SET_VAR(a='z') */ 1	select 1	select 1
+select /*+ SET_VAR(a='') */ 1	a	'STRICT'	''	select /*+ SET_VAR(a='STRICT') */ 1	select 1	select 1
+select /*+ SET_VAR(sql_mode='') */ 1	sql_mode	'STRICT'	''	select /*+ SET_VAR(sql_mode='STRICT') */ 1	select 1	select 1
+select /*+ leading(t1 t2) */ 1	leading	t3	t1 t2	select /*+ leading(t1 t2), SET_VAR(leading=t3) */ 1	select 1	select 1
+select /*+ leading(t1 {t2 t3}) */ 1	leading	t4	t1 {t2 t3}	select /*+ leading(t1 {t2 t3}), SET_VAR(leading=t4) */ 1	select 1	select 1
+select /*+ leading(tl shuffle [skew(tl.c("abc","def"))] tr) */ 1	leading	t2	tl shuffle [skew(tl.c("abc","def"))] tr	select /*+ leading(tl shuffle [skew(tl.c("abc","def"))] tr), SET_VAR(leading=t2) */ 1	select 1	select 1
+select /*+ USE_MV(mv1) */ 1	USE_MV	mv2	mv1	select /*+ USE_MV(mv1), SET_VAR(USE_MV=mv2) */ 1	select 1	select 1
+select /*+ NO_USE_MV(mv1, mv2) */ 1	NO_USE_MV	mv3	mv1, mv2	select /*+ NO_USE_MV(mv1, mv2), SET_VAR(NO_USE_MV=mv3) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1), leading(t1) */ 1	SET_VAR	x=1	a=1	select /*+ SET_VAR(a=1, SET_VAR=x=1), leading(t1) */ 1	select /*+ leading(t1) */ 1	select 1
+select /*+ SET_VAR(a=1), leading(t1) */ 1	leading	t2	t1	select /*+ SET_VAR(a=1, leading=t2), leading(t1) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1) leading(t1) */ 1	a	2	1	select /*+ SET_VAR(a=2) leading(t1) */ 1	select /*+ leading(t1) */ 1	select 1
+select /*+ SET_VAR(a=1), SET_VAR(b=2) */ 1	b	3	2	select /*+ SET_VAR(a=1), SET_VAR(b=3) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1) */ /*+ SET_VAR(b=2) */ 1	a	3	1	select /*+ SET_VAR(a=3) */ /*+ SET_VAR(b=2) */ 1	select /*+ SET_VAR(b=2) */ 1	select 1
+select /*+ SET_VAR(a=1), leading(t1) */ 1, /*+ leading(t2) */ 2 from t	a	9	1	select /*+ SET_VAR(a=9), leading(t1) */ 1, /*+ leading(t2) */ 2 from t	select /*+ leading(t1) */ 1, /*+ leading(t2) */ 2 from t	select 1, 2 from t
+insert into t /*+ SET_VAR(a=1) */ select 1	a	2	1	insert into t /*+ SET_VAR(a=2) */ select 1	insert into t select 1	insert into t select 1
+with c as (select /*+ SET_VAR(a=1) */ 1) select * from c	a	2	1	with c as (select /*+ SET_VAR(a=2) */ 1) select * from c	with c as (select 1) select * from c	with c as (select 1) select * from c
+select /*+ */ 1	a	1	-	select /*+ SET_VAR(a=1) */ /*+ */ 1	select /*+ */ 1	select 1
+select 1 /* not a hint */	a	1	-	select /*+ SET_VAR(a=1) */ 1 /* not a hint */	select 1 /* not a hint */	select 1 /* not a hint */
+select /* normal comment */ 1	a	1	-	select /*+ SET_VAR(a=1) */ /* normal comment */ 1	select /* normal comment */ 1	select /* normal comment */ 1
+select /*+ SET_VAR(a=1) */ 1 /* normal */	a	2	1	select /*+ SET_VAR(a=2) */ 1 /* normal */	select 1 /* normal */	select 1 /* normal */
+select /*+ SET_VAR(a=1)	a	2	-	select /*+ SET_VAR(a=2) */ /*+ SET_VAR(a=1)	select /*+ SET_VAR(a=1)	select /*+ SET_VAR(a=1)
+select 1	leading	t1	-	select /*+ SET_VAR(leading=t1) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1, b=2, c=3) */ 1	b	9	2	select /*+ SET_VAR(a=1, b=9, c=3) */ 1	select /*+ SET_VAR(a=1, c=3) */ 1	select 1
+select /*+ SET_VAR(`quoted key`=1) */ 1	quoted key	2	1	select /*+ SET_VAR(`quoted key`=2) */ 1	select 1	select 1
+select /*+ SET_VAR(中文键=1) */ 1	中文键	2	1	select /*+ SET_VAR(中文键=2) */ 1	select 1	select 1
+select /*+ SET_VAR(a=1, b=(2, 3)) */ 1	a	4	1	select /*+ SET_VAR(a=4, b=(2, 3)) */ 1	select /*+ SET_VAR(b=(2, 3)) */ 1	select 1
+select /*+ SET_VAR(a=1, b=f(x, y)) */ 1	b	g(z)	f(x, y)	select /*+ SET_VAR(a=1, b=g(z)) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1), BROADCAST(t2) */ 1	BROADCAST	t3	t2	select /*+ SET_VAR(a=1, BROADCAST=t3), BROADCAST(t2) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+select /*+ SET_VAR(a=1) */ 1; select /*+ SET_VAR(b=2) */ 2	b	3	2	select /*+ SET_VAR(a=1) */ 1; select /*+ SET_VAR(b=3) */ 2	select /*+ SET_VAR(a=1) */ 1; select 2	select 1; select 2
+select /*+ SET_VAR(a=1,\n b=2) */ 1	b	3	2	select /*+ SET_VAR(a=1,\n b=3) */ 1	select /*+ SET_VAR(a=1) */ 1	select 1
+insert into t values (1)	a	1	-	insert /*+ SET_VAR(a=1) */ into t values (1)	insert into t values (1)	insert into t values (1)
+select /*+ SET_VAR(a=1) */ * from t where k = 1	a	2	1	select /*+ SET_VAR(a=2) */ * from t where k = 1	select * from t where k = 1	select * from t where k = 1

@@ -35,6 +35,8 @@ mod tables_gen {
 }
 mod tree;
 
+pub mod sql;
+
 pub use error::ParseError;
 pub use tree::{Child, Node, Token, Walk, WalkItem};
 
