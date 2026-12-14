@@ -812,12 +812,32 @@ fn category_mapping() {
         ("truncate table t", "TRUNCATE"),
         ("call p(1)", "CALL"),
         ("begin", "TRANSACTION"),
+        // first default-channel token, not whitespace split (§3.1)
+        ("values(1)", "VALUES"),
+        ("values (1)", "VALUES"),
+        ("select/**/1", "SELECT"),
+        ("select/*+SET_VAR(query_timeout=100)*/1", "SELECT"),
+        ("insert/**/into t values(1)", "INSERT"),
     ];
     for (text, expected) in samples {
         let statement = parse_one(text, &Options::default())
             .unwrap_or_else(|err| panic!("{text} should parse: {err}"));
         assert_eq!(statement.category, expected, "{text}");
     }
+}
+
+#[test]
+fn category_drives_insert_output_tables() {
+    let statement = parse_one("insert/**/into t values(1)", &Options::default()).expect("parse");
+    assert_eq!(statement.category, "INSERT");
+    assert_eq!(
+        statement
+            .output_tables
+            .iter()
+            .map(|t| (t.kind.as_str(), t.name.as_deref()))
+            .collect::<Vec<_>>(),
+        vec![("table", Some("t"))]
+    );
 }
 
 #[test]
@@ -1411,6 +1431,131 @@ fn rewrite_corpus() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// Run the generated statement x operation matrix; returns readable failures.
+fn run_rewrite_matrix(rows: &[String]) -> Vec<String> {
+    let opts = Options::default();
+    let mut failures = Vec::new();
+    for (index, line) in rows.iter().enumerate() {
+        let fields = tab_fields(line);
+        let op = unescape(field_at(&fields, 0));
+        let text = unescape(field_at(&fields, 1));
+        let a = unescape(field_at(&fields, 2));
+        let b = unescape(field_at(&fields, 3));
+        let deep = field_at(&fields, 4) == "1";
+        let expected = unescape(field_at(&fields, 5));
+        let label = format!("row {}: {op} {}", index + 1, escape(&text));
+        if failures.len() >= 10 {
+            break;
+        }
+        match expected.strip_prefix('!') {
+            Some(message) => match rewrite_call(&op, &text, &a, &b, deep, &opts) {
+                Ok(got) => failures.push(format!(
+                    "{label}\n  expected failure containing {message:?}\n  got:      {got:?}"
+                )),
+                Err(err) => {
+                    let err = err.to_string();
+                    if !err.contains(message) {
+                        failures.push(format!(
+                            "{label}\n  expected failure containing {message:?}\n  got:      {err:?}"
+                        ));
+                    }
+                }
+            },
+            None => match rewrite_call(&op, &text, &a, &b, deep, &opts) {
+                Ok(got) => {
+                    if got != expected {
+                        failures.push(format!(
+                            "{label}\n  expected: {expected:?}\n  got:      {got:?}"
+                        ));
+                    }
+                }
+                Err(err) => failures.push(format!("{label}\n  raised:   {err}")),
+            },
+        }
+    }
+    failures
+}
+
+#[test]
+fn rewrite_matrix() {
+    let rows = load_all_lines("rewrite_matrix.tsv");
+    assert!(
+        rows.len() >= 500,
+        "the matrix shrank to {} rows",
+        rows.len()
+    );
+    let failures = run_on_big_stack("rewrite-matrix", move || run_rewrite_matrix(&rows));
+    assert!(
+        failures.is_empty(),
+        "{} matrix rows failed:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Every successful rewrite must leave SQL the parser still accepts.  Without
+/// this a corpus row could pin broken output as the expected value.
+#[test]
+fn rewrite_matrix_outputs_are_sql() {
+    let rows = load_all_lines("rewrite_matrix.tsv");
+    let opts = Options::default();
+    let broken: Vec<String> = rows
+        .iter()
+        .filter_map(|line| {
+            let fields = tab_fields(line);
+            let op = unescape(field_at(&fields, 0));
+            let text = unescape(field_at(&fields, 1));
+            let expected = unescape(field_at(&fields, 5));
+            if expected.starts_with('!') {
+                return None;
+            }
+            match parse_one(&expected, &opts) {
+                Ok(_) => None,
+                Err(err) => Some(format!("{op} {} -> {expected:?}: {err}", escape(&text))),
+            }
+        })
+        .take(8)
+        .collect();
+    assert!(
+        broken.is_empty(),
+        "rewrites produced invalid SQL:\n{}",
+        broken.join("\n")
+    );
+}
+
+/// The refusal messages stay the four known ones, so a new guard (or a lost one)
+/// is visible here.
+#[test]
+fn rewrite_refusals_are_a_closed_set() {
+    let rows = load_all_lines("rewrite_matrix.tsv");
+    let mut seen: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for line in &rows {
+        let fields = tab_fields(line);
+        let expected = unescape(field_at(&fields, 5));
+        if let Some(message) = expected.strip_prefix('!') {
+            *seen.entry(message.to_string()).or_insert(0) += 1;
+        }
+    }
+    let known = [
+        "all select items would be removed",
+        "the statement has no select list",
+        "the statement has no query or DML target for WHERE",
+        "this statement does not support LIMIT",
+    ];
+    for message in seen.keys() {
+        assert!(
+            known.contains(&message.as_str()),
+            "unexpected refusal message {message:?}"
+        );
+    }
+    for message in known {
+        assert!(
+            seen.get(message).is_some_and(|count| *count >= 2),
+            "refusal message {message:?} is no longer exercised"
+        );
+    }
 }
 
 #[test]

@@ -62,6 +62,9 @@ python3 tools/official_runner.py --source regression --outdir build/official --s
 
 # 从 Doris checkout 重新生成基线（需要 java + ANTLR jar）
 DORIS_ROOT=../doris make official-baseline
+
+# 发布门禁（tag / 上架前必须全绿；等价于 test-official-all）
+DORIS_ROOT=../doris make release-check
 ```
 
 ## 4. 实现要点
@@ -69,13 +72,15 @@ DORIS_ROOT=../doris make official-baseline
 - **提取**（`tools/official_cases.py`）：扫描 Java 源码中的字符串字面量（含 `+` 拼接合并、`\uXXXX` 等转义），保留以 SQL 关键字开头的表达式；`regression` 源复用 `doris_grammar.corpus`。
 - **基线**：调用 `tools/oracle/run.sh` 得到 `OK<TAB>树` / `FAIL`，写入 `*-expected.txt`；Tier 2 只存摘要。
 - **批量入口**：Go `dorisparser -batch`、Rust `parse --batch` 从 stdin 读转义语句、逐行输出 `OK<TAB>规则名树` / `FAIL<TAB>错误`，供 runner 一次性对拍。
-- **Tier 2 的 Rust batch 使用 64 MiB 栈线程**：深嵌套表达式会超过主线程默认 8 MiB 栈。
+- **Rust 公开 `parse` / `parse_with`**：过深输入返回 `ParseError`，进程不 abort；库内对高 `max_depth` 在安全深度失败后于受控大栈上重试。`parse --batch` 仍使用 64 MiB 工作线程以降低批量路径开销。
 
 ## 5. 与既有测试的关系
 
 | 测试 | 作用 |
 | --- | --- |
 | `testdata/statements.txt` + `expected.txt`（2,007 条） | 三语言一致性 fixtures（含树），CI 快速回归 |
-| `make test-official`（Tier 1，2,252 条） | **本轮新增的验收门槛**：官方 parser 单测 SQL |
-| `make test-official-all`（Tier 1 + Tier 2，69,984 条） | 全量官方用例；Tier 2 需要 Doris checkout 与 java |
+| `make test-official`（Tier 1，2,252 条） | 日常 / CI 验收门槛：官方 parser 单测 SQL |
+| `make test-official-all` / `make release-check`（Tier 1 + Tier 2） | **发布门禁**：全量官方用例；Tier 2 需要 Doris checkout 与 java；**不**进入每个 PR 的默认 CI |
 | `tools/parity.py` / `tree_parity.py` / `lexer_parity.py` | 开发期诊断工具（接受性 / 树 / token 流） |
+
+发布流程与 Go `go/v0.1.0` tag 说明见 [release.md](release.md)。

@@ -1,0 +1,97 @@
+"""Tests for tools/version.py (single-source version management)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parent
+ROOT = TOOLS.parent
+sys.path.insert(0, str(TOOLS))
+
+import version as version_mgr  # noqa: E402
+
+
+def test_repo_files_are_in_sync() -> None:
+    """Live repository must already pass check (CI gate)."""
+    version_mgr.check()
+
+
+def test_parse_release_tag() -> None:
+    assert version_mgr.parse_release_tag("go/v0.1.0") == ("go", "0.1.0")
+    assert version_mgr.parse_release_tag("python/v1.2.3") == ("python", "1.2.3")
+    assert version_mgr.parse_release_tag("rust/v0.0.1") == ("rust", "0.0.1")
+    with pytest.raises(SystemExit):
+        version_mgr.parse_release_tag("v0.1.0")
+    with pytest.raises(SystemExit):
+        version_mgr.parse_release_tag("go/0.1.0")
+
+
+def test_sync_and_check_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    version_file = tmp_path / "VERSION"
+    pyproject = tmp_path / "pyproject.toml"
+    cargo = tmp_path / "Cargo.toml"
+    version_file.write_text("1.2.3\n", encoding="utf-8")
+    pyproject.write_text('[project]\nname = "x"\nversion = "0.0.0"\n', encoding="utf-8")
+    cargo.write_text('[package]\nname = "x"\nversion = "9.9.9"\n', encoding="utf-8")
+
+    monkeypatch.setattr(version_mgr, "VERSION_FILE", version_file)
+    monkeypatch.setattr(version_mgr, "PYPROJECT", pyproject)
+    monkeypatch.setattr(version_mgr, "CARGO", cargo)
+
+    with pytest.raises(SystemExit) as exc:
+        version_mgr.check()
+    assert exc.value.code == 1
+
+    changed = version_mgr.sync()
+    assert changed  # both package files were out of date
+    version_mgr.check()
+    assert 'version = "1.2.3"' in pyproject.read_text(encoding="utf-8")
+    assert 'version = "1.2.3"' in cargo.read_text(encoding="utf-8")
+
+    version_mgr.check(tag="python/v1.2.3")
+    with pytest.raises(SystemExit):
+        version_mgr.check(tag="python/v9.9.9")
+
+
+def test_bump_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    version_file = tmp_path / "VERSION"
+    pyproject = tmp_path / "pyproject.toml"
+    cargo = tmp_path / "Cargo.toml"
+    version_file.write_text("0.1.0\n", encoding="utf-8")
+    pyproject.write_text('version = "0.1.0"\n', encoding="utf-8")
+    cargo.write_text('version = "0.1.0"\n', encoding="utf-8")
+
+    monkeypatch.setattr(version_mgr, "VERSION_FILE", version_file)
+    monkeypatch.setattr(version_mgr, "PYPROJECT", pyproject)
+    monkeypatch.setattr(version_mgr, "CARGO", cargo)
+
+    assert version_mgr.bump("patch") == "0.1.1"
+    assert version_file.read_text(encoding="utf-8").strip() == "0.1.1"
+    assert 'version = "0.1.1"' in pyproject.read_text(encoding="utf-8")
+    assert 'version = "0.1.1"' in cargo.read_text(encoding="utf-8")
+
+
+def test_detect_ci_tag(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GITHUB_REF_TYPE", raising=False)
+    monkeypatch.delenv("GITHUB_REF_NAME", raising=False)
+    monkeypatch.delenv("GITHUB_REF", raising=False)
+    assert version_mgr.detect_ci_tag() is None
+
+    monkeypatch.setenv("GITHUB_REF_TYPE", "tag")
+    monkeypatch.setenv("GITHUB_REF_NAME", "python/v0.1.0")
+    assert version_mgr.detect_ci_tag() == "python/v0.1.0"
+
+    monkeypatch.delenv("GITHUB_REF_TYPE", raising=False)
+    monkeypatch.delenv("GITHUB_REF_NAME", raising=False)
+    monkeypatch.setenv("GITHUB_REF", "refs/tags/rust/v0.2.0")
+    assert version_mgr.detect_ci_tag() == "rust/v0.2.0"
+
+
+def test_cli_show(capsys: pytest.CaptureFixture[str]) -> None:
+    assert version_mgr.main(["show"]) == 0
+    out = capsys.readouterr().out.strip()
+    assert out == version_mgr.read_version()

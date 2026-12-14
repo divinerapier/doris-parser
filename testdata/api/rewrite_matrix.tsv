@@ -1,0 +1,1856 @@
+limit-set	select a from t	0	-	0	select a from t limit 0
+limit-set	select a from t	1	-	0	select a from t limit 1
+limit-set	select a from t	5	-	0	select a from t limit 5
+limit-set	select a from t	100	-	0	select a from t limit 100
+limit-set	select a from t	1000	-	0	select a from t limit 1000
+limit-offset	select a from t	5	0	0	select a from t limit 0, 5
+limit-offset	select a from t	10	3	0	select a from t limit 3, 10
+limit-offset	select a from t	0	7	0	select a from t limit 7, 0
+limit-min	select a from t	1	-	0	select a from t limit 1
+limit-min	select a from t	5	-	0	select a from t limit 5
+limit-min	select a from t	10	-	0	select a from t limit 10
+limit-min	select a from t	1000	-	0	select a from t limit 1000
+select-allow	select a from t	a	-	0	select a from t
+select-allow	select a from t	z	-	0	!all select items would be removed
+select-allow	select a from t	ab	-	0	select a from t
+select-allow	select a from t	t.a	-	0	select a from t
+select-allow	select a from t	s	-	0	!all select items would be removed
+select-deny	select a from t	a	-	0	!all select items would be removed
+select-deny	select a from t	z	-	0	select a from t
+select-deny	select a from t	ab	-	0	!all select items would be removed
+select-deny	select a from t	b	-	0	select a from t
+where-allow	select a from t	p = 1	-	0	select a from t where (p = 1)
+where-allow	select a from t	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2)
+where-deny	select a from t	p = 1	-	0	select a from t where not (p = 1)
+where-deny	select a from t	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2)
+limit-set	select a from t	0	-	1	select a from t limit 0
+limit-set	select a from t	5	-	1	select a from t limit 5
+limit-min	select a from t	5	-	1	select a from t limit 5
+select-allow	select a from t	a	-	1	select a from t
+select-deny	select a from t	b	-	1	select a from t
+where-allow	select a from t	p = 1	-	1	select a from t where (p = 1)
+where-deny	select a from t	q = 2	-	1	select a from t where not (q = 2)
+limit-set	select 1	0	-	0	select 1 limit 0
+limit-set	select 1	1	-	0	select 1 limit 1
+limit-set	select 1	5	-	0	select 1 limit 5
+limit-set	select 1	100	-	0	select 1 limit 100
+limit-set	select 1	1000	-	0	select 1 limit 1000
+limit-offset	select 1	5	0	0	select 1 limit 0, 5
+limit-offset	select 1	10	3	0	select 1 limit 3, 10
+limit-offset	select 1	0	7	0	select 1 limit 7, 0
+limit-min	select 1	1	-	0	select 1 limit 1
+limit-min	select 1	5	-	0	select 1 limit 5
+limit-min	select 1	10	-	0	select 1 limit 10
+limit-min	select 1	1000	-	0	select 1 limit 1000
+select-allow	select 1	a	-	0	select 1
+select-allow	select 1	z	-	0	select 1
+select-allow	select 1	ab	-	0	select 1
+select-allow	select 1	t.a	-	0	select 1
+select-allow	select 1	s	-	0	select 1
+select-deny	select 1	a	-	0	select 1
+select-deny	select 1	z	-	0	select 1
+select-deny	select 1	ab	-	0	select 1
+select-deny	select 1	b	-	0	select 1
+where-allow	select 1	p = 1	-	0	select 1 where (p = 1)
+where-allow	select 1	p = 1q = 2	-	0	select 1 where (p = 1) or (q = 2)
+where-deny	select 1	p = 1	-	0	select 1 where not (p = 1)
+where-deny	select 1	p = 1q = 2	-	0	select 1 where not (p = 1) and not (q = 2)
+limit-set	select 1	0	-	1	select 1 limit 0
+limit-set	select 1	5	-	1	select 1 limit 5
+limit-min	select 1	5	-	1	select 1 limit 5
+select-allow	select 1	a	-	1	select 1
+select-deny	select 1	b	-	1	select 1
+where-allow	select 1	p = 1	-	1	select 1 where (p = 1)
+where-deny	select 1	q = 2	-	1	select 1 where not (q = 2)
+limit-set	select a as x, b from t	0	-	0	select a as x, b from t limit 0
+limit-set	select a as x, b from t	1	-	0	select a as x, b from t limit 1
+limit-set	select a as x, b from t	5	-	0	select a as x, b from t limit 5
+limit-set	select a as x, b from t	100	-	0	select a as x, b from t limit 100
+limit-set	select a as x, b from t	1000	-	0	select a as x, b from t limit 1000
+limit-offset	select a as x, b from t	5	0	0	select a as x, b from t limit 0, 5
+limit-offset	select a as x, b from t	10	3	0	select a as x, b from t limit 3, 10
+limit-offset	select a as x, b from t	0	7	0	select a as x, b from t limit 7, 0
+limit-min	select a as x, b from t	1	-	0	select a as x, b from t limit 1
+limit-min	select a as x, b from t	5	-	0	select a as x, b from t limit 5
+limit-min	select a as x, b from t	10	-	0	select a as x, b from t limit 10
+limit-min	select a as x, b from t	1000	-	0	select a as x, b from t limit 1000
+select-allow	select a as x, b from t	a	-	0	select a as x from t
+select-allow	select a as x, b from t	z	-	0	!all select items would be removed
+select-allow	select a as x, b from t	ab	-	0	select a as x, b from t
+select-allow	select a as x, b from t	t.a	-	0	select a as x from t
+select-allow	select a as x, b from t	s	-	0	!all select items would be removed
+select-deny	select a as x, b from t	a	-	0	select b from t
+select-deny	select a as x, b from t	z	-	0	select a as x, b from t
+select-deny	select a as x, b from t	ab	-	0	!all select items would be removed
+select-deny	select a as x, b from t	b	-	0	select a as x from t
+where-allow	select a as x, b from t	p = 1	-	0	select a as x, b from t where (p = 1)
+where-allow	select a as x, b from t	p = 1q = 2	-	0	select a as x, b from t where (p = 1) or (q = 2)
+where-deny	select a as x, b from t	p = 1	-	0	select a as x, b from t where not (p = 1)
+where-deny	select a as x, b from t	p = 1q = 2	-	0	select a as x, b from t where not (p = 1) and not (q = 2)
+limit-set	select a as x, b from t	0	-	1	select a as x, b from t limit 0
+limit-set	select a as x, b from t	5	-	1	select a as x, b from t limit 5
+limit-min	select a as x, b from t	5	-	1	select a as x, b from t limit 5
+select-allow	select a as x, b from t	a	-	1	select a as x from t
+select-deny	select a as x, b from t	b	-	1	select a as x from t
+where-allow	select a as x, b from t	p = 1	-	1	select a as x, b from t where (p = 1)
+where-deny	select a as x, b from t	q = 2	-	1	select a as x, b from t where not (q = 2)
+limit-set	select a + b as s, c from t	0	-	0	select a + b as s, c from t limit 0
+limit-set	select a + b as s, c from t	1	-	0	select a + b as s, c from t limit 1
+limit-set	select a + b as s, c from t	5	-	0	select a + b as s, c from t limit 5
+limit-set	select a + b as s, c from t	100	-	0	select a + b as s, c from t limit 100
+limit-set	select a + b as s, c from t	1000	-	0	select a + b as s, c from t limit 1000
+limit-offset	select a + b as s, c from t	5	0	0	select a + b as s, c from t limit 0, 5
+limit-offset	select a + b as s, c from t	10	3	0	select a + b as s, c from t limit 3, 10
+limit-offset	select a + b as s, c from t	0	7	0	select a + b as s, c from t limit 7, 0
+limit-min	select a + b as s, c from t	1	-	0	select a + b as s, c from t limit 1
+limit-min	select a + b as s, c from t	5	-	0	select a + b as s, c from t limit 5
+limit-min	select a + b as s, c from t	10	-	0	select a + b as s, c from t limit 10
+limit-min	select a + b as s, c from t	1000	-	0	select a + b as s, c from t limit 1000
+select-allow	select a + b as s, c from t	a	-	0	!all select items would be removed
+select-allow	select a + b as s, c from t	z	-	0	!all select items would be removed
+select-allow	select a + b as s, c from t	ab	-	0	select a + b as s from t
+select-allow	select a + b as s, c from t	t.a	-	0	!all select items would be removed
+select-allow	select a + b as s, c from t	s	-	0	select a + b as s from t
+select-deny	select a + b as s, c from t	a	-	0	select c from t
+select-deny	select a + b as s, c from t	z	-	0	select a + b as s, c from t
+select-deny	select a + b as s, c from t	ab	-	0	select c from t
+select-deny	select a + b as s, c from t	b	-	0	select c from t
+where-allow	select a + b as s, c from t	p = 1	-	0	select a + b as s, c from t where (p = 1)
+where-allow	select a + b as s, c from t	p = 1q = 2	-	0	select a + b as s, c from t where (p = 1) or (q = 2)
+where-deny	select a + b as s, c from t	p = 1	-	0	select a + b as s, c from t where not (p = 1)
+where-deny	select a + b as s, c from t	p = 1q = 2	-	0	select a + b as s, c from t where not (p = 1) and not (q = 2)
+limit-set	select a + b as s, c from t	0	-	1	select a + b as s, c from t limit 0
+limit-set	select a + b as s, c from t	5	-	1	select a + b as s, c from t limit 5
+limit-min	select a + b as s, c from t	5	-	1	select a + b as s, c from t limit 5
+select-allow	select a + b as s, c from t	a	-	1	!all select items would be removed
+select-deny	select a + b as s, c from t	b	-	1	select c from t
+where-allow	select a + b as s, c from t	p = 1	-	1	select a + b as s, c from t where (p = 1)
+where-deny	select a + b as s, c from t	q = 2	-	1	select a + b as s, c from t where not (q = 2)
+limit-set	select case when a > 1 then 1 else 0 end as c from t	0	-	0	select case when a > 1 then 1 else 0 end as c from t limit 0
+limit-set	select case when a > 1 then 1 else 0 end as c from t	1	-	0	select case when a > 1 then 1 else 0 end as c from t limit 1
+limit-set	select case when a > 1 then 1 else 0 end as c from t	5	-	0	select case when a > 1 then 1 else 0 end as c from t limit 5
+limit-set	select case when a > 1 then 1 else 0 end as c from t	100	-	0	select case when a > 1 then 1 else 0 end as c from t limit 100
+limit-set	select case when a > 1 then 1 else 0 end as c from t	1000	-	0	select case when a > 1 then 1 else 0 end as c from t limit 1000
+limit-offset	select case when a > 1 then 1 else 0 end as c from t	5	0	0	select case when a > 1 then 1 else 0 end as c from t limit 0, 5
+limit-offset	select case when a > 1 then 1 else 0 end as c from t	10	3	0	select case when a > 1 then 1 else 0 end as c from t limit 3, 10
+limit-offset	select case when a > 1 then 1 else 0 end as c from t	0	7	0	select case when a > 1 then 1 else 0 end as c from t limit 7, 0
+limit-min	select case when a > 1 then 1 else 0 end as c from t	1	-	0	select case when a > 1 then 1 else 0 end as c from t limit 1
+limit-min	select case when a > 1 then 1 else 0 end as c from t	5	-	0	select case when a > 1 then 1 else 0 end as c from t limit 5
+limit-min	select case when a > 1 then 1 else 0 end as c from t	10	-	0	select case when a > 1 then 1 else 0 end as c from t limit 10
+limit-min	select case when a > 1 then 1 else 0 end as c from t	1000	-	0	select case when a > 1 then 1 else 0 end as c from t limit 1000
+select-allow	select case when a > 1 then 1 else 0 end as c from t	a	-	0	select case when a > 1 then 1 else 0 end as c from t
+select-allow	select case when a > 1 then 1 else 0 end as c from t	z	-	0	!all select items would be removed
+select-allow	select case when a > 1 then 1 else 0 end as c from t	ab	-	0	select case when a > 1 then 1 else 0 end as c from t
+select-allow	select case when a > 1 then 1 else 0 end as c from t	t.a	-	0	select case when a > 1 then 1 else 0 end as c from t
+select-allow	select case when a > 1 then 1 else 0 end as c from t	s	-	0	!all select items would be removed
+select-deny	select case when a > 1 then 1 else 0 end as c from t	a	-	0	!all select items would be removed
+select-deny	select case when a > 1 then 1 else 0 end as c from t	z	-	0	select case when a > 1 then 1 else 0 end as c from t
+select-deny	select case when a > 1 then 1 else 0 end as c from t	ab	-	0	!all select items would be removed
+select-deny	select case when a > 1 then 1 else 0 end as c from t	b	-	0	select case when a > 1 then 1 else 0 end as c from t
+where-allow	select case when a > 1 then 1 else 0 end as c from t	p = 1	-	0	select case when a > 1 then 1 else 0 end as c from t where (p = 1)
+where-allow	select case when a > 1 then 1 else 0 end as c from t	p = 1q = 2	-	0	select case when a > 1 then 1 else 0 end as c from t where (p = 1) or (q = 2)
+where-deny	select case when a > 1 then 1 else 0 end as c from t	p = 1	-	0	select case when a > 1 then 1 else 0 end as c from t where not (p = 1)
+where-deny	select case when a > 1 then 1 else 0 end as c from t	p = 1q = 2	-	0	select case when a > 1 then 1 else 0 end as c from t where not (p = 1) and not (q = 2)
+limit-set	select case when a > 1 then 1 else 0 end as c from t	0	-	1	select case when a > 1 then 1 else 0 end as c from t limit 0
+limit-set	select case when a > 1 then 1 else 0 end as c from t	5	-	1	select case when a > 1 then 1 else 0 end as c from t limit 5
+limit-min	select case when a > 1 then 1 else 0 end as c from t	5	-	1	select case when a > 1 then 1 else 0 end as c from t limit 5
+select-allow	select case when a > 1 then 1 else 0 end as c from t	a	-	1	select case when a > 1 then 1 else 0 end as c from t
+select-deny	select case when a > 1 then 1 else 0 end as c from t	b	-	1	select case when a > 1 then 1 else 0 end as c from t
+where-allow	select case when a > 1 then 1 else 0 end as c from t	p = 1	-	1	select case when a > 1 then 1 else 0 end as c from t where (p = 1)
+where-deny	select case when a > 1 then 1 else 0 end as c from t	q = 2	-	1	select case when a > 1 then 1 else 0 end as c from t where not (q = 2)
+limit-set	select count(*), a from t	0	-	0	select count(*), a from t limit 0
+limit-set	select count(*), a from t	1	-	0	select count(*), a from t limit 1
+limit-set	select count(*), a from t	5	-	0	select count(*), a from t limit 5
+limit-set	select count(*), a from t	100	-	0	select count(*), a from t limit 100
+limit-set	select count(*), a from t	1000	-	0	select count(*), a from t limit 1000
+limit-offset	select count(*), a from t	5	0	0	select count(*), a from t limit 0, 5
+limit-offset	select count(*), a from t	10	3	0	select count(*), a from t limit 3, 10
+limit-offset	select count(*), a from t	0	7	0	select count(*), a from t limit 7, 0
+limit-min	select count(*), a from t	1	-	0	select count(*), a from t limit 1
+limit-min	select count(*), a from t	5	-	0	select count(*), a from t limit 5
+limit-min	select count(*), a from t	10	-	0	select count(*), a from t limit 10
+limit-min	select count(*), a from t	1000	-	0	select count(*), a from t limit 1000
+select-allow	select count(*), a from t	a	-	0	select count(*), a from t
+select-allow	select count(*), a from t	z	-	0	select count(*) from t
+select-allow	select count(*), a from t	ab	-	0	select count(*), a from t
+select-allow	select count(*), a from t	t.a	-	0	select count(*), a from t
+select-allow	select count(*), a from t	s	-	0	select count(*) from t
+select-deny	select count(*), a from t	a	-	0	select count(*) from t
+select-deny	select count(*), a from t	z	-	0	select count(*), a from t
+select-deny	select count(*), a from t	ab	-	0	select count(*) from t
+select-deny	select count(*), a from t	b	-	0	select count(*), a from t
+where-allow	select count(*), a from t	p = 1	-	0	select count(*), a from t where (p = 1)
+where-allow	select count(*), a from t	p = 1q = 2	-	0	select count(*), a from t where (p = 1) or (q = 2)
+where-deny	select count(*), a from t	p = 1	-	0	select count(*), a from t where not (p = 1)
+where-deny	select count(*), a from t	p = 1q = 2	-	0	select count(*), a from t where not (p = 1) and not (q = 2)
+limit-set	select count(*), a from t	0	-	1	select count(*), a from t limit 0
+limit-set	select count(*), a from t	5	-	1	select count(*), a from t limit 5
+limit-min	select count(*), a from t	5	-	1	select count(*), a from t limit 5
+select-allow	select count(*), a from t	a	-	1	select count(*), a from t
+select-deny	select count(*), a from t	b	-	1	select count(*), a from t
+where-allow	select count(*), a from t	p = 1	-	1	select count(*), a from t where (p = 1)
+where-deny	select count(*), a from t	q = 2	-	1	select count(*), a from t where not (q = 2)
+limit-set	select max(*), a from t	0	-	0	select max(*), a from t limit 0
+limit-set	select max(*), a from t	1	-	0	select max(*), a from t limit 1
+limit-set	select max(*), a from t	5	-	0	select max(*), a from t limit 5
+limit-set	select max(*), a from t	100	-	0	select max(*), a from t limit 100
+limit-set	select max(*), a from t	1000	-	0	select max(*), a from t limit 1000
+limit-offset	select max(*), a from t	5	0	0	select max(*), a from t limit 0, 5
+limit-offset	select max(*), a from t	10	3	0	select max(*), a from t limit 3, 10
+limit-offset	select max(*), a from t	0	7	0	select max(*), a from t limit 7, 0
+limit-min	select max(*), a from t	1	-	0	select max(*), a from t limit 1
+limit-min	select max(*), a from t	5	-	0	select max(*), a from t limit 5
+limit-min	select max(*), a from t	10	-	0	select max(*), a from t limit 10
+limit-min	select max(*), a from t	1000	-	0	select max(*), a from t limit 1000
+select-allow	select max(*), a from t	a	-	0	select max(*), a from t
+select-allow	select max(*), a from t	z	-	0	select max(*) from t
+select-allow	select max(*), a from t	ab	-	0	select max(*), a from t
+select-allow	select max(*), a from t	t.a	-	0	select max(*), a from t
+select-allow	select max(*), a from t	s	-	0	select max(*) from t
+select-deny	select max(*), a from t	a	-	0	select max(*) from t
+select-deny	select max(*), a from t	z	-	0	select max(*), a from t
+select-deny	select max(*), a from t	ab	-	0	select max(*) from t
+select-deny	select max(*), a from t	b	-	0	select max(*), a from t
+where-allow	select max(*), a from t	p = 1	-	0	select max(*), a from t where (p = 1)
+where-allow	select max(*), a from t	p = 1q = 2	-	0	select max(*), a from t where (p = 1) or (q = 2)
+where-deny	select max(*), a from t	p = 1	-	0	select max(*), a from t where not (p = 1)
+where-deny	select max(*), a from t	p = 1q = 2	-	0	select max(*), a from t where not (p = 1) and not (q = 2)
+limit-set	select max(*), a from t	0	-	1	select max(*), a from t limit 0
+limit-set	select max(*), a from t	5	-	1	select max(*), a from t limit 5
+limit-min	select max(*), a from t	5	-	1	select max(*), a from t limit 5
+select-allow	select max(*), a from t	a	-	1	select max(*), a from t
+select-deny	select max(*), a from t	b	-	1	select max(*), a from t
+where-allow	select max(*), a from t	p = 1	-	1	select max(*), a from t where (p = 1)
+where-deny	select max(*), a from t	q = 2	-	1	select max(*), a from t where not (q = 2)
+limit-set	select sum(a)*2, b from t	0	-	0	select sum(a)*2, b from t limit 0
+limit-set	select sum(a)*2, b from t	1	-	0	select sum(a)*2, b from t limit 1
+limit-set	select sum(a)*2, b from t	5	-	0	select sum(a)*2, b from t limit 5
+limit-set	select sum(a)*2, b from t	100	-	0	select sum(a)*2, b from t limit 100
+limit-set	select sum(a)*2, b from t	1000	-	0	select sum(a)*2, b from t limit 1000
+limit-offset	select sum(a)*2, b from t	5	0	0	select sum(a)*2, b from t limit 0, 5
+limit-offset	select sum(a)*2, b from t	10	3	0	select sum(a)*2, b from t limit 3, 10
+limit-offset	select sum(a)*2, b from t	0	7	0	select sum(a)*2, b from t limit 7, 0
+limit-min	select sum(a)*2, b from t	1	-	0	select sum(a)*2, b from t limit 1
+limit-min	select sum(a)*2, b from t	5	-	0	select sum(a)*2, b from t limit 5
+limit-min	select sum(a)*2, b from t	10	-	0	select sum(a)*2, b from t limit 10
+limit-min	select sum(a)*2, b from t	1000	-	0	select sum(a)*2, b from t limit 1000
+select-allow	select sum(a)*2, b from t	a	-	0	select sum(a)*2 from t
+select-allow	select sum(a)*2, b from t	z	-	0	!all select items would be removed
+select-allow	select sum(a)*2, b from t	ab	-	0	select sum(a)*2, b from t
+select-allow	select sum(a)*2, b from t	t.a	-	0	select sum(a)*2 from t
+select-allow	select sum(a)*2, b from t	s	-	0	!all select items would be removed
+select-deny	select sum(a)*2, b from t	a	-	0	select b from t
+select-deny	select sum(a)*2, b from t	z	-	0	select sum(a)*2, b from t
+select-deny	select sum(a)*2, b from t	ab	-	0	!all select items would be removed
+select-deny	select sum(a)*2, b from t	b	-	0	select sum(a)*2 from t
+where-allow	select sum(a)*2, b from t	p = 1	-	0	select sum(a)*2, b from t where (p = 1)
+where-allow	select sum(a)*2, b from t	p = 1q = 2	-	0	select sum(a)*2, b from t where (p = 1) or (q = 2)
+where-deny	select sum(a)*2, b from t	p = 1	-	0	select sum(a)*2, b from t where not (p = 1)
+where-deny	select sum(a)*2, b from t	p = 1q = 2	-	0	select sum(a)*2, b from t where not (p = 1) and not (q = 2)
+limit-set	select sum(a)*2, b from t	0	-	1	select sum(a)*2, b from t limit 0
+limit-set	select sum(a)*2, b from t	5	-	1	select sum(a)*2, b from t limit 5
+limit-min	select sum(a)*2, b from t	5	-	1	select sum(a)*2, b from t limit 5
+select-allow	select sum(a)*2, b from t	a	-	1	select sum(a)*2 from t
+select-deny	select sum(a)*2, b from t	b	-	1	select sum(a)*2 from t
+where-allow	select sum(a)*2, b from t	p = 1	-	1	select sum(a)*2, b from t where (p = 1)
+where-deny	select sum(a)*2, b from t	q = 2	-	1	select sum(a)*2, b from t where not (q = 2)
+limit-set	select distinct a from t	0	-	0	select distinct a from t limit 0
+limit-set	select distinct a from t	1	-	0	select distinct a from t limit 1
+limit-set	select distinct a from t	5	-	0	select distinct a from t limit 5
+limit-set	select distinct a from t	100	-	0	select distinct a from t limit 100
+limit-set	select distinct a from t	1000	-	0	select distinct a from t limit 1000
+limit-offset	select distinct a from t	5	0	0	select distinct a from t limit 0, 5
+limit-offset	select distinct a from t	10	3	0	select distinct a from t limit 3, 10
+limit-offset	select distinct a from t	0	7	0	select distinct a from t limit 7, 0
+limit-min	select distinct a from t	1	-	0	select distinct a from t limit 1
+limit-min	select distinct a from t	5	-	0	select distinct a from t limit 5
+limit-min	select distinct a from t	10	-	0	select distinct a from t limit 10
+limit-min	select distinct a from t	1000	-	0	select distinct a from t limit 1000
+select-allow	select distinct a from t	a	-	0	select distinct a from t
+select-allow	select distinct a from t	z	-	0	!all select items would be removed
+select-allow	select distinct a from t	ab	-	0	select distinct a from t
+select-allow	select distinct a from t	t.a	-	0	select distinct a from t
+select-allow	select distinct a from t	s	-	0	!all select items would be removed
+select-deny	select distinct a from t	a	-	0	!all select items would be removed
+select-deny	select distinct a from t	z	-	0	select distinct a from t
+select-deny	select distinct a from t	ab	-	0	!all select items would be removed
+select-deny	select distinct a from t	b	-	0	select distinct a from t
+where-allow	select distinct a from t	p = 1	-	0	select distinct a from t where (p = 1)
+where-allow	select distinct a from t	p = 1q = 2	-	0	select distinct a from t where (p = 1) or (q = 2)
+where-deny	select distinct a from t	p = 1	-	0	select distinct a from t where not (p = 1)
+where-deny	select distinct a from t	p = 1q = 2	-	0	select distinct a from t where not (p = 1) and not (q = 2)
+limit-set	select distinct a from t	0	-	1	select distinct a from t limit 0
+limit-set	select distinct a from t	5	-	1	select distinct a from t limit 5
+limit-min	select distinct a from t	5	-	1	select distinct a from t limit 5
+select-allow	select distinct a from t	a	-	1	select distinct a from t
+select-deny	select distinct a from t	b	-	1	select distinct a from t
+where-allow	select distinct a from t	p = 1	-	1	select distinct a from t where (p = 1)
+where-deny	select distinct a from t	q = 2	-	1	select distinct a from t where not (q = 2)
+limit-set	select * from t	0	-	0	select * from t limit 0
+limit-set	select * from t	1	-	0	select * from t limit 1
+limit-set	select * from t	5	-	0	select * from t limit 5
+limit-set	select * from t	100	-	0	select * from t limit 100
+limit-set	select * from t	1000	-	0	select * from t limit 1000
+limit-offset	select * from t	5	0	0	select * from t limit 0, 5
+limit-offset	select * from t	10	3	0	select * from t limit 3, 10
+limit-offset	select * from t	0	7	0	select * from t limit 7, 0
+limit-min	select * from t	1	-	0	select * from t limit 1
+limit-min	select * from t	5	-	0	select * from t limit 5
+limit-min	select * from t	10	-	0	select * from t limit 10
+limit-min	select * from t	1000	-	0	select * from t limit 1000
+select-allow	select * from t	a	-	0	select a from t
+select-allow	select * from t	z	-	0	select z from t
+select-allow	select * from t	ab	-	0	select a, b from t
+select-allow	select * from t	t.a	-	0	select t.a from t
+select-allow	select * from t	s	-	0	select s from t
+select-deny	select * from t	a	-	0	select * except (a) from t
+select-deny	select * from t	z	-	0	select * except (z) from t
+select-deny	select * from t	ab	-	0	select * except (a, b) from t
+select-deny	select * from t	b	-	0	select * except (b) from t
+where-allow	select * from t	p = 1	-	0	select * from t where (p = 1)
+where-allow	select * from t	p = 1q = 2	-	0	select * from t where (p = 1) or (q = 2)
+where-deny	select * from t	p = 1	-	0	select * from t where not (p = 1)
+where-deny	select * from t	p = 1q = 2	-	0	select * from t where not (p = 1) and not (q = 2)
+limit-set	select * from t	0	-	1	select * from t limit 0
+limit-set	select * from t	5	-	1	select * from t limit 5
+limit-min	select * from t	5	-	1	select * from t limit 5
+select-allow	select * from t	a	-	1	select a from t
+select-deny	select * from t	b	-	1	select * except (b) from t
+where-allow	select * from t	p = 1	-	1	select * from t where (p = 1)
+where-deny	select * from t	q = 2	-	1	select * from t where not (q = 2)
+limit-set	select t.* from t	0	-	0	select t.* from t limit 0
+limit-set	select t.* from t	1	-	0	select t.* from t limit 1
+limit-set	select t.* from t	5	-	0	select t.* from t limit 5
+limit-set	select t.* from t	100	-	0	select t.* from t limit 100
+limit-set	select t.* from t	1000	-	0	select t.* from t limit 1000
+limit-offset	select t.* from t	5	0	0	select t.* from t limit 0, 5
+limit-offset	select t.* from t	10	3	0	select t.* from t limit 3, 10
+limit-offset	select t.* from t	0	7	0	select t.* from t limit 7, 0
+limit-min	select t.* from t	1	-	0	select t.* from t limit 1
+limit-min	select t.* from t	5	-	0	select t.* from t limit 5
+limit-min	select t.* from t	10	-	0	select t.* from t limit 10
+limit-min	select t.* from t	1000	-	0	select t.* from t limit 1000
+select-allow	select t.* from t	a	-	0	select t.a from t
+select-allow	select t.* from t	z	-	0	select t.z from t
+select-allow	select t.* from t	ab	-	0	select t.a, t.b from t
+select-allow	select t.* from t	t.a	-	0	select t.a from t
+select-allow	select t.* from t	s	-	0	select t.s from t
+select-deny	select t.* from t	a	-	0	select t.* except (a) from t
+select-deny	select t.* from t	z	-	0	select t.* except (z) from t
+select-deny	select t.* from t	ab	-	0	select t.* except (a, b) from t
+select-deny	select t.* from t	b	-	0	select t.* except (b) from t
+where-allow	select t.* from t	p = 1	-	0	select t.* from t where (p = 1)
+where-allow	select t.* from t	p = 1q = 2	-	0	select t.* from t where (p = 1) or (q = 2)
+where-deny	select t.* from t	p = 1	-	0	select t.* from t where not (p = 1)
+where-deny	select t.* from t	p = 1q = 2	-	0	select t.* from t where not (p = 1) and not (q = 2)
+limit-set	select t.* from t	0	-	1	select t.* from t limit 0
+limit-set	select t.* from t	5	-	1	select t.* from t limit 5
+limit-min	select t.* from t	5	-	1	select t.* from t limit 5
+select-allow	select t.* from t	a	-	1	select t.a from t
+select-deny	select t.* from t	b	-	1	select t.* except (b) from t
+where-allow	select t.* from t	p = 1	-	1	select t.* from t where (p = 1)
+where-deny	select t.* from t	q = 2	-	1	select t.* from t where not (q = 2)
+limit-set	select a.*, b from t	0	-	0	select a.*, b from t limit 0
+limit-set	select a.*, b from t	1	-	0	select a.*, b from t limit 1
+limit-set	select a.*, b from t	5	-	0	select a.*, b from t limit 5
+limit-set	select a.*, b from t	100	-	0	select a.*, b from t limit 100
+limit-set	select a.*, b from t	1000	-	0	select a.*, b from t limit 1000
+limit-offset	select a.*, b from t	5	0	0	select a.*, b from t limit 0, 5
+limit-offset	select a.*, b from t	10	3	0	select a.*, b from t limit 3, 10
+limit-offset	select a.*, b from t	0	7	0	select a.*, b from t limit 7, 0
+limit-min	select a.*, b from t	1	-	0	select a.*, b from t limit 1
+limit-min	select a.*, b from t	5	-	0	select a.*, b from t limit 5
+limit-min	select a.*, b from t	10	-	0	select a.*, b from t limit 10
+limit-min	select a.*, b from t	1000	-	0	select a.*, b from t limit 1000
+select-allow	select a.*, b from t	a	-	0	select a.a from t
+select-allow	select a.*, b from t	z	-	0	select a.z from t
+select-allow	select a.*, b from t	ab	-	0	select a.a, a.b, b from t
+select-allow	select a.*, b from t	t.a	-	0	select t.a from t
+select-allow	select a.*, b from t	s	-	0	select a.s from t
+select-deny	select a.*, b from t	a	-	0	select a.* except (a), b from t
+select-deny	select a.*, b from t	z	-	0	select a.* except (z), b from t
+select-deny	select a.*, b from t	ab	-	0	select a.* except (a, b) from t
+select-deny	select a.*, b from t	b	-	0	select a.* except (b) from t
+where-allow	select a.*, b from t	p = 1	-	0	select a.*, b from t where (p = 1)
+where-allow	select a.*, b from t	p = 1q = 2	-	0	select a.*, b from t where (p = 1) or (q = 2)
+where-deny	select a.*, b from t	p = 1	-	0	select a.*, b from t where not (p = 1)
+where-deny	select a.*, b from t	p = 1q = 2	-	0	select a.*, b from t where not (p = 1) and not (q = 2)
+limit-set	select a.*, b from t	0	-	1	select a.*, b from t limit 0
+limit-set	select a.*, b from t	5	-	1	select a.*, b from t limit 5
+limit-min	select a.*, b from t	5	-	1	select a.*, b from t limit 5
+select-allow	select a.*, b from t	a	-	1	select a.a from t
+select-deny	select a.*, b from t	b	-	1	select a.* except (b) from t
+where-allow	select a.*, b from t	p = 1	-	1	select a.*, b from t where (p = 1)
+where-deny	select a.*, b from t	q = 2	-	1	select a.*, b from t where not (q = 2)
+limit-set	select * except (a) from t	0	-	0	select * except (a) from t limit 0
+limit-set	select * except (a) from t	1	-	0	select * except (a) from t limit 1
+limit-set	select * except (a) from t	5	-	0	select * except (a) from t limit 5
+limit-set	select * except (a) from t	100	-	0	select * except (a) from t limit 100
+limit-set	select * except (a) from t	1000	-	0	select * except (a) from t limit 1000
+limit-offset	select * except (a) from t	5	0	0	select * except (a) from t limit 0, 5
+limit-offset	select * except (a) from t	10	3	0	select * except (a) from t limit 3, 10
+limit-offset	select * except (a) from t	0	7	0	select * except (a) from t limit 7, 0
+limit-min	select * except (a) from t	1	-	0	select * except (a) from t limit 1
+limit-min	select * except (a) from t	5	-	0	select * except (a) from t limit 5
+limit-min	select * except (a) from t	10	-	0	select * except (a) from t limit 10
+limit-min	select * except (a) from t	1000	-	0	select * except (a) from t limit 1000
+select-allow	select * except (a) from t	a	-	0	select a from t
+select-allow	select * except (a) from t	z	-	0	select z from t
+select-allow	select * except (a) from t	ab	-	0	select a, b from t
+select-allow	select * except (a) from t	t.a	-	0	select t.a from t
+select-allow	select * except (a) from t	s	-	0	select s from t
+select-deny	select * except (a) from t	a	-	0	select * except (a, a) from t
+select-deny	select * except (a) from t	z	-	0	select * except (a, z) from t
+select-deny	select * except (a) from t	ab	-	0	select * except (a, a, b) from t
+select-deny	select * except (a) from t	b	-	0	select * except (a, b) from t
+where-allow	select * except (a) from t	p = 1	-	0	select * except (a) from t where (p = 1)
+where-allow	select * except (a) from t	p = 1q = 2	-	0	select * except (a) from t where (p = 1) or (q = 2)
+where-deny	select * except (a) from t	p = 1	-	0	select * except (a) from t where not (p = 1)
+where-deny	select * except (a) from t	p = 1q = 2	-	0	select * except (a) from t where not (p = 1) and not (q = 2)
+limit-set	select * except (a) from t	0	-	1	select * except (a) from t limit 0
+limit-set	select * except (a) from t	5	-	1	select * except (a) from t limit 5
+limit-min	select * except (a) from t	5	-	1	select * except (a) from t limit 5
+select-allow	select * except (a) from t	a	-	1	select a from t
+select-deny	select * except (a) from t	b	-	1	select * except (a, b) from t
+where-allow	select * except (a) from t	p = 1	-	1	select * except (a) from t where (p = 1)
+where-deny	select * except (a) from t	q = 2	-	1	select * except (a) from t where not (q = 2)
+limit-set	select * replace (a + 1 as a) from t	0	-	0	select * replace (a + 1 as a) from t limit 0
+limit-set	select * replace (a + 1 as a) from t	1	-	0	select * replace (a + 1 as a) from t limit 1
+limit-set	select * replace (a + 1 as a) from t	5	-	0	select * replace (a + 1 as a) from t limit 5
+limit-set	select * replace (a + 1 as a) from t	100	-	0	select * replace (a + 1 as a) from t limit 100
+limit-set	select * replace (a + 1 as a) from t	1000	-	0	select * replace (a + 1 as a) from t limit 1000
+limit-offset	select * replace (a + 1 as a) from t	5	0	0	select * replace (a + 1 as a) from t limit 0, 5
+limit-offset	select * replace (a + 1 as a) from t	10	3	0	select * replace (a + 1 as a) from t limit 3, 10
+limit-offset	select * replace (a + 1 as a) from t	0	7	0	select * replace (a + 1 as a) from t limit 7, 0
+limit-min	select * replace (a + 1 as a) from t	1	-	0	select * replace (a + 1 as a) from t limit 1
+limit-min	select * replace (a + 1 as a) from t	5	-	0	select * replace (a + 1 as a) from t limit 5
+limit-min	select * replace (a + 1 as a) from t	10	-	0	select * replace (a + 1 as a) from t limit 10
+limit-min	select * replace (a + 1 as a) from t	1000	-	0	select * replace (a + 1 as a) from t limit 1000
+select-allow	select * replace (a + 1 as a) from t	a	-	0	select a from t
+select-allow	select * replace (a + 1 as a) from t	z	-	0	select z from t
+select-allow	select * replace (a + 1 as a) from t	ab	-	0	select a, b from t
+select-allow	select * replace (a + 1 as a) from t	t.a	-	0	select t.a from t
+select-allow	select * replace (a + 1 as a) from t	s	-	0	select s from t
+select-deny	select * replace (a + 1 as a) from t	a	-	0	select * replace (a + 1 as a) except (a) from t
+select-deny	select * replace (a + 1 as a) from t	z	-	0	select * replace (a + 1 as a) except (z) from t
+select-deny	select * replace (a + 1 as a) from t	ab	-	0	select * replace (a + 1 as a) except (a, b) from t
+select-deny	select * replace (a + 1 as a) from t	b	-	0	select * replace (a + 1 as a) except (b) from t
+where-allow	select * replace (a + 1 as a) from t	p = 1	-	0	select * replace (a + 1 as a) from t where (p = 1)
+where-allow	select * replace (a + 1 as a) from t	p = 1q = 2	-	0	select * replace (a + 1 as a) from t where (p = 1) or (q = 2)
+where-deny	select * replace (a + 1 as a) from t	p = 1	-	0	select * replace (a + 1 as a) from t where not (p = 1)
+where-deny	select * replace (a + 1 as a) from t	p = 1q = 2	-	0	select * replace (a + 1 as a) from t where not (p = 1) and not (q = 2)
+limit-set	select * replace (a + 1 as a) from t	0	-	1	select * replace (a + 1 as a) from t limit 0
+limit-set	select * replace (a + 1 as a) from t	5	-	1	select * replace (a + 1 as a) from t limit 5
+limit-min	select * replace (a + 1 as a) from t	5	-	1	select * replace (a + 1 as a) from t limit 5
+select-allow	select * replace (a + 1 as a) from t	a	-	1	select a from t
+select-deny	select * replace (a + 1 as a) from t	b	-	1	select * replace (a + 1 as a) except (b) from t
+where-allow	select * replace (a + 1 as a) from t	p = 1	-	1	select * replace (a + 1 as a) from t where (p = 1)
+where-deny	select * replace (a + 1 as a) from t	q = 2	-	1	select * replace (a + 1 as a) from t where not (q = 2)
+limit-set	select id, t.id, *from t	0	-	0	select id, t.id, *from t limit 0
+limit-set	select id, t.id, *from t	1	-	0	select id, t.id, *from t limit 1
+limit-set	select id, t.id, *from t	5	-	0	select id, t.id, *from t limit 5
+limit-set	select id, t.id, *from t	100	-	0	select id, t.id, *from t limit 100
+limit-set	select id, t.id, *from t	1000	-	0	select id, t.id, *from t limit 1000
+limit-offset	select id, t.id, *from t	5	0	0	select id, t.id, *from t limit 0, 5
+limit-offset	select id, t.id, *from t	10	3	0	select id, t.id, *from t limit 3, 10
+limit-offset	select id, t.id, *from t	0	7	0	select id, t.id, *from t limit 7, 0
+limit-min	select id, t.id, *from t	1	-	0	select id, t.id, *from t limit 1
+limit-min	select id, t.id, *from t	5	-	0	select id, t.id, *from t limit 5
+limit-min	select id, t.id, *from t	10	-	0	select id, t.id, *from t limit 10
+limit-min	select id, t.id, *from t	1000	-	0	select id, t.id, *from t limit 1000
+select-allow	select id, t.id, *from t	a	-	0	select a from t
+select-allow	select id, t.id, *from t	z	-	0	select z from t
+select-allow	select id, t.id, *from t	ab	-	0	select a, b from t
+select-allow	select id, t.id, *from t	t.a	-	0	select t.a from t
+select-allow	select id, t.id, *from t	s	-	0	select s from t
+select-deny	select id, t.id, *from t	a	-	0	select id, t.id, * except (a) from t
+select-deny	select id, t.id, *from t	z	-	0	select id, t.id, * except (z) from t
+select-deny	select id, t.id, *from t	ab	-	0	select id, t.id, * except (a, b) from t
+select-deny	select id, t.id, *from t	b	-	0	select id, t.id, * except (b) from t
+where-allow	select id, t.id, *from t	p = 1	-	0	select id, t.id, *from t where (p = 1)
+where-allow	select id, t.id, *from t	p = 1q = 2	-	0	select id, t.id, *from t where (p = 1) or (q = 2)
+where-deny	select id, t.id, *from t	p = 1	-	0	select id, t.id, *from t where not (p = 1)
+where-deny	select id, t.id, *from t	p = 1q = 2	-	0	select id, t.id, *from t where not (p = 1) and not (q = 2)
+limit-set	select id, t.id, *from t	0	-	1	select id, t.id, *from t limit 0
+limit-set	select id, t.id, *from t	5	-	1	select id, t.id, *from t limit 5
+limit-min	select id, t.id, *from t	5	-	1	select id, t.id, *from t limit 5
+select-allow	select id, t.id, *from t	a	-	1	select a from t
+select-deny	select id, t.id, *from t	b	-	1	select id, t.id, * except (b) from t
+where-allow	select id, t.id, *from t	p = 1	-	1	select id, t.id, *from t where (p = 1)
+where-deny	select id, t.id, *from t	q = 2	-	1	select id, t.id, *from t where not (q = 2)
+limit-set	select a from t where k = 1	0	-	0	select a from t where k = 1 limit 0
+limit-set	select a from t where k = 1	1	-	0	select a from t where k = 1 limit 1
+limit-set	select a from t where k = 1	5	-	0	select a from t where k = 1 limit 5
+limit-set	select a from t where k = 1	100	-	0	select a from t where k = 1 limit 100
+limit-set	select a from t where k = 1	1000	-	0	select a from t where k = 1 limit 1000
+limit-offset	select a from t where k = 1	5	0	0	select a from t where k = 1 limit 0, 5
+limit-offset	select a from t where k = 1	10	3	0	select a from t where k = 1 limit 3, 10
+limit-offset	select a from t where k = 1	0	7	0	select a from t where k = 1 limit 7, 0
+limit-min	select a from t where k = 1	1	-	0	select a from t where k = 1 limit 1
+limit-min	select a from t where k = 1	5	-	0	select a from t where k = 1 limit 5
+limit-min	select a from t where k = 1	10	-	0	select a from t where k = 1 limit 10
+limit-min	select a from t where k = 1	1000	-	0	select a from t where k = 1 limit 1000
+select-allow	select a from t where k = 1	a	-	0	select a from t where k = 1
+select-allow	select a from t where k = 1	z	-	0	!all select items would be removed
+select-allow	select a from t where k = 1	ab	-	0	select a from t where k = 1
+select-allow	select a from t where k = 1	t.a	-	0	select a from t where k = 1
+select-allow	select a from t where k = 1	s	-	0	!all select items would be removed
+select-deny	select a from t where k = 1	a	-	0	!all select items would be removed
+select-deny	select a from t where k = 1	z	-	0	select a from t where k = 1
+select-deny	select a from t where k = 1	ab	-	0	!all select items would be removed
+select-deny	select a from t where k = 1	b	-	0	select a from t where k = 1
+where-allow	select a from t where k = 1	p = 1	-	0	select a from t where (k = 1) and ((p = 1))
+where-allow	select a from t where k = 1	p = 1q = 2	-	0	select a from t where (k = 1) and ((p = 1) or (q = 2))
+where-deny	select a from t where k = 1	p = 1	-	0	select a from t where (k = 1) and (not (p = 1))
+where-deny	select a from t where k = 1	p = 1q = 2	-	0	select a from t where (k = 1) and (not (p = 1) and not (q = 2))
+limit-set	select a from t where k = 1	0	-	1	select a from t where k = 1 limit 0
+limit-set	select a from t where k = 1	5	-	1	select a from t where k = 1 limit 5
+limit-min	select a from t where k = 1	5	-	1	select a from t where k = 1 limit 5
+select-allow	select a from t where k = 1	a	-	1	select a from t where k = 1
+select-deny	select a from t where k = 1	b	-	1	select a from t where k = 1
+where-allow	select a from t where k = 1	p = 1	-	1	select a from t where (k = 1) and ((p = 1))
+where-deny	select a from t where k = 1	q = 2	-	1	select a from t where (k = 1) and (not (q = 2))
+limit-set	select a from t group by a	0	-	0	select a from t group by a limit 0
+limit-set	select a from t group by a	1	-	0	select a from t group by a limit 1
+limit-set	select a from t group by a	5	-	0	select a from t group by a limit 5
+limit-set	select a from t group by a	100	-	0	select a from t group by a limit 100
+limit-set	select a from t group by a	1000	-	0	select a from t group by a limit 1000
+limit-offset	select a from t group by a	5	0	0	select a from t group by a limit 0, 5
+limit-offset	select a from t group by a	10	3	0	select a from t group by a limit 3, 10
+limit-offset	select a from t group by a	0	7	0	select a from t group by a limit 7, 0
+limit-min	select a from t group by a	1	-	0	select a from t group by a limit 1
+limit-min	select a from t group by a	5	-	0	select a from t group by a limit 5
+limit-min	select a from t group by a	10	-	0	select a from t group by a limit 10
+limit-min	select a from t group by a	1000	-	0	select a from t group by a limit 1000
+select-allow	select a from t group by a	a	-	0	select a from t group by a
+select-allow	select a from t group by a	z	-	0	!all select items would be removed
+select-allow	select a from t group by a	ab	-	0	select a from t group by a
+select-allow	select a from t group by a	t.a	-	0	select a from t group by a
+select-allow	select a from t group by a	s	-	0	!all select items would be removed
+select-deny	select a from t group by a	a	-	0	!all select items would be removed
+select-deny	select a from t group by a	z	-	0	select a from t group by a
+select-deny	select a from t group by a	ab	-	0	!all select items would be removed
+select-deny	select a from t group by a	b	-	0	select a from t group by a
+where-allow	select a from t group by a	p = 1	-	0	select a from t where (p = 1) group by a
+where-allow	select a from t group by a	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) group by a
+where-deny	select a from t group by a	p = 1	-	0	select a from t where not (p = 1) group by a
+where-deny	select a from t group by a	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) group by a
+limit-set	select a from t group by a	0	-	1	select a from t group by a limit 0
+limit-set	select a from t group by a	5	-	1	select a from t group by a limit 5
+limit-min	select a from t group by a	5	-	1	select a from t group by a limit 5
+select-allow	select a from t group by a	a	-	1	select a from t group by a
+select-deny	select a from t group by a	b	-	1	select a from t group by a
+where-allow	select a from t group by a	p = 1	-	1	select a from t where (p = 1) group by a
+where-deny	select a from t group by a	q = 2	-	1	select a from t where not (q = 2) group by a
+limit-set	select a from t having count(*) > 1	0	-	0	select a from t having count(*) > 1 limit 0
+limit-set	select a from t having count(*) > 1	1	-	0	select a from t having count(*) > 1 limit 1
+limit-set	select a from t having count(*) > 1	5	-	0	select a from t having count(*) > 1 limit 5
+limit-set	select a from t having count(*) > 1	100	-	0	select a from t having count(*) > 1 limit 100
+limit-set	select a from t having count(*) > 1	1000	-	0	select a from t having count(*) > 1 limit 1000
+limit-offset	select a from t having count(*) > 1	5	0	0	select a from t having count(*) > 1 limit 0, 5
+limit-offset	select a from t having count(*) > 1	10	3	0	select a from t having count(*) > 1 limit 3, 10
+limit-offset	select a from t having count(*) > 1	0	7	0	select a from t having count(*) > 1 limit 7, 0
+limit-min	select a from t having count(*) > 1	1	-	0	select a from t having count(*) > 1 limit 1
+limit-min	select a from t having count(*) > 1	5	-	0	select a from t having count(*) > 1 limit 5
+limit-min	select a from t having count(*) > 1	10	-	0	select a from t having count(*) > 1 limit 10
+limit-min	select a from t having count(*) > 1	1000	-	0	select a from t having count(*) > 1 limit 1000
+select-allow	select a from t having count(*) > 1	a	-	0	select a from t having count(*) > 1
+select-allow	select a from t having count(*) > 1	z	-	0	!all select items would be removed
+select-allow	select a from t having count(*) > 1	ab	-	0	select a from t having count(*) > 1
+select-allow	select a from t having count(*) > 1	t.a	-	0	select a from t having count(*) > 1
+select-allow	select a from t having count(*) > 1	s	-	0	!all select items would be removed
+select-deny	select a from t having count(*) > 1	a	-	0	!all select items would be removed
+select-deny	select a from t having count(*) > 1	z	-	0	select a from t having count(*) > 1
+select-deny	select a from t having count(*) > 1	ab	-	0	!all select items would be removed
+select-deny	select a from t having count(*) > 1	b	-	0	select a from t having count(*) > 1
+where-allow	select a from t having count(*) > 1	p = 1	-	0	select a from t where (p = 1) having count(*) > 1
+where-allow	select a from t having count(*) > 1	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) having count(*) > 1
+where-deny	select a from t having count(*) > 1	p = 1	-	0	select a from t where not (p = 1) having count(*) > 1
+where-deny	select a from t having count(*) > 1	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) having count(*) > 1
+limit-set	select a from t having count(*) > 1	0	-	1	select a from t having count(*) > 1 limit 0
+limit-set	select a from t having count(*) > 1	5	-	1	select a from t having count(*) > 1 limit 5
+limit-min	select a from t having count(*) > 1	5	-	1	select a from t having count(*) > 1 limit 5
+select-allow	select a from t having count(*) > 1	a	-	1	select a from t having count(*) > 1
+select-deny	select a from t having count(*) > 1	b	-	1	select a from t having count(*) > 1
+where-allow	select a from t having count(*) > 1	p = 1	-	1	select a from t where (p = 1) having count(*) > 1
+where-deny	select a from t having count(*) > 1	q = 2	-	1	select a from t where not (q = 2) having count(*) > 1
+limit-set	select a from t qualify row_number() over () = 1	0	-	0	select a from t qualify row_number() over () = 1 limit 0
+limit-set	select a from t qualify row_number() over () = 1	1	-	0	select a from t qualify row_number() over () = 1 limit 1
+limit-set	select a from t qualify row_number() over () = 1	5	-	0	select a from t qualify row_number() over () = 1 limit 5
+limit-set	select a from t qualify row_number() over () = 1	100	-	0	select a from t qualify row_number() over () = 1 limit 100
+limit-set	select a from t qualify row_number() over () = 1	1000	-	0	select a from t qualify row_number() over () = 1 limit 1000
+limit-offset	select a from t qualify row_number() over () = 1	5	0	0	select a from t qualify row_number() over () = 1 limit 0, 5
+limit-offset	select a from t qualify row_number() over () = 1	10	3	0	select a from t qualify row_number() over () = 1 limit 3, 10
+limit-offset	select a from t qualify row_number() over () = 1	0	7	0	select a from t qualify row_number() over () = 1 limit 7, 0
+limit-min	select a from t qualify row_number() over () = 1	1	-	0	select a from t qualify row_number() over () = 1 limit 1
+limit-min	select a from t qualify row_number() over () = 1	5	-	0	select a from t qualify row_number() over () = 1 limit 5
+limit-min	select a from t qualify row_number() over () = 1	10	-	0	select a from t qualify row_number() over () = 1 limit 10
+limit-min	select a from t qualify row_number() over () = 1	1000	-	0	select a from t qualify row_number() over () = 1 limit 1000
+select-allow	select a from t qualify row_number() over () = 1	a	-	0	select a from t qualify row_number() over () = 1
+select-allow	select a from t qualify row_number() over () = 1	z	-	0	!all select items would be removed
+select-allow	select a from t qualify row_number() over () = 1	ab	-	0	select a from t qualify row_number() over () = 1
+select-allow	select a from t qualify row_number() over () = 1	t.a	-	0	select a from t qualify row_number() over () = 1
+select-allow	select a from t qualify row_number() over () = 1	s	-	0	!all select items would be removed
+select-deny	select a from t qualify row_number() over () = 1	a	-	0	!all select items would be removed
+select-deny	select a from t qualify row_number() over () = 1	z	-	0	select a from t qualify row_number() over () = 1
+select-deny	select a from t qualify row_number() over () = 1	ab	-	0	!all select items would be removed
+select-deny	select a from t qualify row_number() over () = 1	b	-	0	select a from t qualify row_number() over () = 1
+where-allow	select a from t qualify row_number() over () = 1	p = 1	-	0	select a from t where (p = 1) qualify row_number() over () = 1
+where-allow	select a from t qualify row_number() over () = 1	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) qualify row_number() over () = 1
+where-deny	select a from t qualify row_number() over () = 1	p = 1	-	0	select a from t where not (p = 1) qualify row_number() over () = 1
+where-deny	select a from t qualify row_number() over () = 1	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) qualify row_number() over () = 1
+limit-set	select a from t qualify row_number() over () = 1	0	-	1	select a from t qualify row_number() over () = 1 limit 0
+limit-set	select a from t qualify row_number() over () = 1	5	-	1	select a from t qualify row_number() over () = 1 limit 5
+limit-min	select a from t qualify row_number() over () = 1	5	-	1	select a from t qualify row_number() over () = 1 limit 5
+select-allow	select a from t qualify row_number() over () = 1	a	-	1	select a from t qualify row_number() over () = 1
+select-deny	select a from t qualify row_number() over () = 1	b	-	1	select a from t qualify row_number() over () = 1
+where-allow	select a from t qualify row_number() over () = 1	p = 1	-	1	select a from t where (p = 1) qualify row_number() over () = 1
+where-deny	select a from t qualify row_number() over () = 1	q = 2	-	1	select a from t where not (q = 2) qualify row_number() over () = 1
+limit-set	select a from t order by a	0	-	0	select a from t order by a limit 0
+limit-set	select a from t order by a	1	-	0	select a from t order by a limit 1
+limit-set	select a from t order by a	5	-	0	select a from t order by a limit 5
+limit-set	select a from t order by a	100	-	0	select a from t order by a limit 100
+limit-set	select a from t order by a	1000	-	0	select a from t order by a limit 1000
+limit-offset	select a from t order by a	5	0	0	select a from t order by a limit 0, 5
+limit-offset	select a from t order by a	10	3	0	select a from t order by a limit 3, 10
+limit-offset	select a from t order by a	0	7	0	select a from t order by a limit 7, 0
+limit-min	select a from t order by a	1	-	0	select a from t order by a limit 1
+limit-min	select a from t order by a	5	-	0	select a from t order by a limit 5
+limit-min	select a from t order by a	10	-	0	select a from t order by a limit 10
+limit-min	select a from t order by a	1000	-	0	select a from t order by a limit 1000
+select-allow	select a from t order by a	a	-	0	select a from t order by a
+select-allow	select a from t order by a	z	-	0	!all select items would be removed
+select-allow	select a from t order by a	ab	-	0	select a from t order by a
+select-allow	select a from t order by a	t.a	-	0	select a from t order by a
+select-allow	select a from t order by a	s	-	0	!all select items would be removed
+select-deny	select a from t order by a	a	-	0	!all select items would be removed
+select-deny	select a from t order by a	z	-	0	select a from t order by a
+select-deny	select a from t order by a	ab	-	0	!all select items would be removed
+select-deny	select a from t order by a	b	-	0	select a from t order by a
+where-allow	select a from t order by a	p = 1	-	0	select a from t where (p = 1) order by a
+where-allow	select a from t order by a	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) order by a
+where-deny	select a from t order by a	p = 1	-	0	select a from t where not (p = 1) order by a
+where-deny	select a from t order by a	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) order by a
+limit-set	select a from t order by a	0	-	1	select a from t order by a limit 0
+limit-set	select a from t order by a	5	-	1	select a from t order by a limit 5
+limit-min	select a from t order by a	5	-	1	select a from t order by a limit 5
+select-allow	select a from t order by a	a	-	1	select a from t order by a
+select-deny	select a from t order by a	b	-	1	select a from t order by a
+where-allow	select a from t order by a	p = 1	-	1	select a from t where (p = 1) order by a
+where-deny	select a from t order by a	q = 2	-	1	select a from t where not (q = 2) order by a
+limit-set	select a from t order by a limit 3	0	-	0	select a from t order by a limit 0
+limit-set	select a from t order by a limit 3	1	-	0	select a from t order by a limit 1
+limit-set	select a from t order by a limit 3	5	-	0	select a from t order by a limit 5
+limit-set	select a from t order by a limit 3	100	-	0	select a from t order by a limit 100
+limit-set	select a from t order by a limit 3	1000	-	0	select a from t order by a limit 1000
+limit-offset	select a from t order by a limit 3	5	0	0	select a from t order by a limit 0, 5
+limit-offset	select a from t order by a limit 3	10	3	0	select a from t order by a limit 3, 10
+limit-offset	select a from t order by a limit 3	0	7	0	select a from t order by a limit 7, 0
+limit-min	select a from t order by a limit 3	1	-	0	select a from t order by a limit 1
+limit-min	select a from t order by a limit 3	5	-	0	select a from t order by a limit 3
+limit-min	select a from t order by a limit 3	10	-	0	select a from t order by a limit 3
+limit-min	select a from t order by a limit 3	1000	-	0	select a from t order by a limit 3
+select-allow	select a from t order by a limit 3	a	-	0	select a from t order by a limit 3
+select-allow	select a from t order by a limit 3	z	-	0	!all select items would be removed
+select-allow	select a from t order by a limit 3	ab	-	0	select a from t order by a limit 3
+select-allow	select a from t order by a limit 3	t.a	-	0	select a from t order by a limit 3
+select-allow	select a from t order by a limit 3	s	-	0	!all select items would be removed
+select-deny	select a from t order by a limit 3	a	-	0	!all select items would be removed
+select-deny	select a from t order by a limit 3	z	-	0	select a from t order by a limit 3
+select-deny	select a from t order by a limit 3	ab	-	0	!all select items would be removed
+select-deny	select a from t order by a limit 3	b	-	0	select a from t order by a limit 3
+where-allow	select a from t order by a limit 3	p = 1	-	0	select a from t where (p = 1) order by a limit 3
+where-allow	select a from t order by a limit 3	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) order by a limit 3
+where-deny	select a from t order by a limit 3	p = 1	-	0	select a from t where not (p = 1) order by a limit 3
+where-deny	select a from t order by a limit 3	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) order by a limit 3
+limit-set	select a from t order by a limit 3	0	-	1	select a from t order by a limit 0
+limit-set	select a from t order by a limit 3	5	-	1	select a from t order by a limit 5
+limit-min	select a from t order by a limit 3	5	-	1	select a from t order by a limit 3
+select-allow	select a from t order by a limit 3	a	-	1	select a from t order by a limit 3
+select-deny	select a from t order by a limit 3	b	-	1	select a from t order by a limit 3
+where-allow	select a from t order by a limit 3	p = 1	-	1	select a from t where (p = 1) order by a limit 3
+where-deny	select a from t order by a limit 3	q = 2	-	1	select a from t where not (q = 2) order by a limit 3
+limit-set	select a from t limit 3, 4	0	-	0	select a from t limit 0
+limit-set	select a from t limit 3, 4	1	-	0	select a from t limit 1
+limit-set	select a from t limit 3, 4	5	-	0	select a from t limit 5
+limit-set	select a from t limit 3, 4	100	-	0	select a from t limit 100
+limit-set	select a from t limit 3, 4	1000	-	0	select a from t limit 1000
+limit-offset	select a from t limit 3, 4	5	0	0	select a from t limit 0, 5
+limit-offset	select a from t limit 3, 4	10	3	0	select a from t limit 3, 10
+limit-offset	select a from t limit 3, 4	0	7	0	select a from t limit 7, 0
+limit-min	select a from t limit 3, 4	1	-	0	select a from t limit 3, 1
+limit-min	select a from t limit 3, 4	5	-	0	select a from t limit 3, 4
+limit-min	select a from t limit 3, 4	10	-	0	select a from t limit 3, 4
+limit-min	select a from t limit 3, 4	1000	-	0	select a from t limit 3, 4
+select-allow	select a from t limit 3, 4	a	-	0	select a from t limit 3, 4
+select-allow	select a from t limit 3, 4	z	-	0	!all select items would be removed
+select-allow	select a from t limit 3, 4	ab	-	0	select a from t limit 3, 4
+select-allow	select a from t limit 3, 4	t.a	-	0	select a from t limit 3, 4
+select-allow	select a from t limit 3, 4	s	-	0	!all select items would be removed
+select-deny	select a from t limit 3, 4	a	-	0	!all select items would be removed
+select-deny	select a from t limit 3, 4	z	-	0	select a from t limit 3, 4
+select-deny	select a from t limit 3, 4	ab	-	0	!all select items would be removed
+select-deny	select a from t limit 3, 4	b	-	0	select a from t limit 3, 4
+where-allow	select a from t limit 3, 4	p = 1	-	0	select a from t where (p = 1) limit 3, 4
+where-allow	select a from t limit 3, 4	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) limit 3, 4
+where-deny	select a from t limit 3, 4	p = 1	-	0	select a from t where not (p = 1) limit 3, 4
+where-deny	select a from t limit 3, 4	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) limit 3, 4
+limit-set	select a from t limit 3, 4	0	-	1	select a from t limit 0
+limit-set	select a from t limit 3, 4	5	-	1	select a from t limit 5
+limit-min	select a from t limit 3, 4	5	-	1	select a from t limit 3, 4
+select-allow	select a from t limit 3, 4	a	-	1	select a from t limit 3, 4
+select-deny	select a from t limit 3, 4	b	-	1	select a from t limit 3, 4
+where-allow	select a from t limit 3, 4	p = 1	-	1	select a from t where (p = 1) limit 3, 4
+where-deny	select a from t limit 3, 4	q = 2	-	1	select a from t where not (q = 2) limit 3, 4
+limit-set	select a from t limit 3 offset 4	0	-	0	select a from t limit 0
+limit-set	select a from t limit 3 offset 4	1	-	0	select a from t limit 1
+limit-set	select a from t limit 3 offset 4	5	-	0	select a from t limit 5
+limit-set	select a from t limit 3 offset 4	100	-	0	select a from t limit 100
+limit-set	select a from t limit 3 offset 4	1000	-	0	select a from t limit 1000
+limit-offset	select a from t limit 3 offset 4	5	0	0	select a from t limit 0, 5
+limit-offset	select a from t limit 3 offset 4	10	3	0	select a from t limit 3, 10
+limit-offset	select a from t limit 3 offset 4	0	7	0	select a from t limit 7, 0
+limit-min	select a from t limit 3 offset 4	1	-	0	select a from t limit 1 offset 4
+limit-min	select a from t limit 3 offset 4	5	-	0	select a from t limit 3 offset 4
+limit-min	select a from t limit 3 offset 4	10	-	0	select a from t limit 3 offset 4
+limit-min	select a from t limit 3 offset 4	1000	-	0	select a from t limit 3 offset 4
+select-allow	select a from t limit 3 offset 4	a	-	0	select a from t limit 3 offset 4
+select-allow	select a from t limit 3 offset 4	z	-	0	!all select items would be removed
+select-allow	select a from t limit 3 offset 4	ab	-	0	select a from t limit 3 offset 4
+select-allow	select a from t limit 3 offset 4	t.a	-	0	select a from t limit 3 offset 4
+select-allow	select a from t limit 3 offset 4	s	-	0	!all select items would be removed
+select-deny	select a from t limit 3 offset 4	a	-	0	!all select items would be removed
+select-deny	select a from t limit 3 offset 4	z	-	0	select a from t limit 3 offset 4
+select-deny	select a from t limit 3 offset 4	ab	-	0	!all select items would be removed
+select-deny	select a from t limit 3 offset 4	b	-	0	select a from t limit 3 offset 4
+where-allow	select a from t limit 3 offset 4	p = 1	-	0	select a from t where (p = 1) limit 3 offset 4
+where-allow	select a from t limit 3 offset 4	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) limit 3 offset 4
+where-deny	select a from t limit 3 offset 4	p = 1	-	0	select a from t where not (p = 1) limit 3 offset 4
+where-deny	select a from t limit 3 offset 4	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) limit 3 offset 4
+limit-set	select a from t limit 3 offset 4	0	-	1	select a from t limit 0
+limit-set	select a from t limit 3 offset 4	5	-	1	select a from t limit 5
+limit-min	select a from t limit 3 offset 4	5	-	1	select a from t limit 3 offset 4
+select-allow	select a from t limit 3 offset 4	a	-	1	select a from t limit 3 offset 4
+select-deny	select a from t limit 3 offset 4	b	-	1	select a from t limit 3 offset 4
+where-allow	select a from t limit 3 offset 4	p = 1	-	1	select a from t where (p = 1) limit 3 offset 4
+where-deny	select a from t limit 3 offset 4	q = 2	-	1	select a from t where not (q = 2) limit 3 offset 4
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	0	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 0
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	1	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 1
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	5	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 5
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	100	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 100
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	1000	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 1000
+limit-offset	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	5	0	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 0, 5
+limit-offset	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	10	3	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3, 10
+limit-offset	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	0	7	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 7, 0
+limit-min	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	1	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 1
+limit-min	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	5	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+limit-min	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	10	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+limit-min	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	1000	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	a	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	z	-	0	!all select items would be removed
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	ab	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	t.a	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	s	-	0	!all select items would be removed
+select-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	a	-	0	!all select items would be removed
+select-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	z	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	ab	-	0	!all select items would be removed
+select-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	b	-	0	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+where-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	p = 1	-	0	select a from t where (k = 1) and ((p = 1)) group by a having count(*) > 1 order by a limit 3
+where-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	p = 1q = 2	-	0	select a from t where (k = 1) and ((p = 1) or (q = 2)) group by a having count(*) > 1 order by a limit 3
+where-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	p = 1	-	0	select a from t where (k = 1) and (not (p = 1)) group by a having count(*) > 1 order by a limit 3
+where-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	p = 1q = 2	-	0	select a from t where (k = 1) and (not (p = 1) and not (q = 2)) group by a having count(*) > 1 order by a limit 3
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	0	-	1	select a from t where k = 1 group by a having count(*) > 1 order by a limit 0
+limit-set	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	5	-	1	select a from t where k = 1 group by a having count(*) > 1 order by a limit 5
+limit-min	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	5	-	1	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	a	-	1	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+select-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	b	-	1	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3
+where-allow	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	p = 1	-	1	select a from t where (k = 1) and ((p = 1)) group by a having count(*) > 1 order by a limit 3
+where-deny	select a from t where k = 1 group by a having count(*) > 1 order by a limit 3	q = 2	-	1	select a from t where (k = 1) and (not (q = 2)) group by a having count(*) > 1 order by a limit 3
+limit-set	select a from t union all select b from u	0	-	0	select a from t union all select b from u limit 0
+limit-set	select a from t union all select b from u	1	-	0	select a from t union all select b from u limit 1
+limit-set	select a from t union all select b from u	5	-	0	select a from t union all select b from u limit 5
+limit-set	select a from t union all select b from u	100	-	0	select a from t union all select b from u limit 100
+limit-set	select a from t union all select b from u	1000	-	0	select a from t union all select b from u limit 1000
+limit-offset	select a from t union all select b from u	5	0	0	select a from t union all select b from u limit 0, 5
+limit-offset	select a from t union all select b from u	10	3	0	select a from t union all select b from u limit 3, 10
+limit-offset	select a from t union all select b from u	0	7	0	select a from t union all select b from u limit 7, 0
+limit-min	select a from t union all select b from u	1	-	0	select a from t union all select b from u limit 1
+limit-min	select a from t union all select b from u	5	-	0	select a from t union all select b from u limit 5
+limit-min	select a from t union all select b from u	10	-	0	select a from t union all select b from u limit 10
+limit-min	select a from t union all select b from u	1000	-	0	select a from t union all select b from u limit 1000
+select-allow	select a from t union all select b from u	a	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u	z	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u	ab	-	0	select a from t union all select b from u
+select-allow	select a from t union all select b from u	t.a	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u	s	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u	a	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u	z	-	0	select a from t union all select b from u
+select-deny	select a from t union all select b from u	ab	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u	b	-	0	!all select items would be removed
+where-allow	select a from t union all select b from u	p = 1	-	0	select a from t where (p = 1) union all select b from u where (p = 1)
+where-allow	select a from t union all select b from u	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) union all select b from u where (p = 1) or (q = 2)
+where-deny	select a from t union all select b from u	p = 1	-	0	select a from t where not (p = 1) union all select b from u where not (p = 1)
+where-deny	select a from t union all select b from u	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) union all select b from u where not (p = 1) and not (q = 2)
+limit-set	select a from t union all select b from u	0	-	1	select a from t union all select b from u limit 0
+limit-set	select a from t union all select b from u	5	-	1	select a from t union all select b from u limit 5
+limit-min	select a from t union all select b from u	5	-	1	select a from t union all select b from u limit 5
+select-allow	select a from t union all select b from u	a	-	1	!all select items would be removed
+select-deny	select a from t union all select b from u	b	-	1	!all select items would be removed
+where-allow	select a from t union all select b from u	p = 1	-	1	select a from t where (p = 1) union all select b from u where (p = 1)
+where-deny	select a from t union all select b from u	q = 2	-	1	select a from t where not (q = 2) union all select b from u where not (q = 2)
+limit-set	select a from t union all select b from u limit 9	0	-	0	select a from t union all select b from u limit 0
+limit-set	select a from t union all select b from u limit 9	1	-	0	select a from t union all select b from u limit 1
+limit-set	select a from t union all select b from u limit 9	5	-	0	select a from t union all select b from u limit 5
+limit-set	select a from t union all select b from u limit 9	100	-	0	select a from t union all select b from u limit 100
+limit-set	select a from t union all select b from u limit 9	1000	-	0	select a from t union all select b from u limit 1000
+limit-offset	select a from t union all select b from u limit 9	5	0	0	select a from t union all select b from u limit 0, 5
+limit-offset	select a from t union all select b from u limit 9	10	3	0	select a from t union all select b from u limit 3, 10
+limit-offset	select a from t union all select b from u limit 9	0	7	0	select a from t union all select b from u limit 7, 0
+limit-min	select a from t union all select b from u limit 9	1	-	0	select a from t union all select b from u limit 1
+limit-min	select a from t union all select b from u limit 9	5	-	0	select a from t union all select b from u limit 5
+limit-min	select a from t union all select b from u limit 9	10	-	0	select a from t union all select b from u limit 9
+limit-min	select a from t union all select b from u limit 9	1000	-	0	select a from t union all select b from u limit 9
+select-allow	select a from t union all select b from u limit 9	a	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u limit 9	z	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u limit 9	ab	-	0	select a from t union all select b from u limit 9
+select-allow	select a from t union all select b from u limit 9	t.a	-	0	!all select items would be removed
+select-allow	select a from t union all select b from u limit 9	s	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u limit 9	a	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u limit 9	z	-	0	select a from t union all select b from u limit 9
+select-deny	select a from t union all select b from u limit 9	ab	-	0	!all select items would be removed
+select-deny	select a from t union all select b from u limit 9	b	-	0	!all select items would be removed
+where-allow	select a from t union all select b from u limit 9	p = 1	-	0	select a from t where (p = 1) union all select b from u where (p = 1) limit 9
+where-allow	select a from t union all select b from u limit 9	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) union all select b from u where (p = 1) or (q = 2) limit 9
+where-deny	select a from t union all select b from u limit 9	p = 1	-	0	select a from t where not (p = 1) union all select b from u where not (p = 1) limit 9
+where-deny	select a from t union all select b from u limit 9	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) union all select b from u where not (p = 1) and not (q = 2) limit 9
+limit-set	select a from t union all select b from u limit 9	0	-	1	select a from t union all select b from u limit 0
+limit-set	select a from t union all select b from u limit 9	5	-	1	select a from t union all select b from u limit 5
+limit-min	select a from t union all select b from u limit 9	5	-	1	select a from t union all select b from u limit 5
+select-allow	select a from t union all select b from u limit 9	a	-	1	!all select items would be removed
+select-deny	select a from t union all select b from u limit 9	b	-	1	!all select items would be removed
+where-allow	select a from t union all select b from u limit 9	p = 1	-	1	select a from t where (p = 1) union all select b from u where (p = 1) limit 9
+where-deny	select a from t union all select b from u limit 9	q = 2	-	1	select a from t where not (q = 2) union all select b from u where not (q = 2) limit 9
+limit-set	(select 1 union all select 1) limit 1	0	-	0	(select 1 union all select 1) limit 0
+limit-set	(select 1 union all select 1) limit 1	1	-	0	(select 1 union all select 1) limit 1
+limit-set	(select 1 union all select 1) limit 1	5	-	0	(select 1 union all select 1) limit 5
+limit-set	(select 1 union all select 1) limit 1	100	-	0	(select 1 union all select 1) limit 100
+limit-set	(select 1 union all select 1) limit 1	1000	-	0	(select 1 union all select 1) limit 1000
+limit-offset	(select 1 union all select 1) limit 1	5	0	0	(select 1 union all select 1) limit 0, 5
+limit-offset	(select 1 union all select 1) limit 1	10	3	0	(select 1 union all select 1) limit 3, 10
+limit-offset	(select 1 union all select 1) limit 1	0	7	0	(select 1 union all select 1) limit 7, 0
+limit-min	(select 1 union all select 1) limit 1	1	-	0	(select 1 union all select 1) limit 1
+limit-min	(select 1 union all select 1) limit 1	5	-	0	(select 1 union all select 1) limit 1
+limit-min	(select 1 union all select 1) limit 1	10	-	0	(select 1 union all select 1) limit 1
+limit-min	(select 1 union all select 1) limit 1	1000	-	0	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	a	-	0	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	z	-	0	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	ab	-	0	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	t.a	-	0	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	s	-	0	(select 1 union all select 1) limit 1
+select-deny	(select 1 union all select 1) limit 1	a	-	0	(select 1 union all select 1) limit 1
+select-deny	(select 1 union all select 1) limit 1	z	-	0	(select 1 union all select 1) limit 1
+select-deny	(select 1 union all select 1) limit 1	ab	-	0	(select 1 union all select 1) limit 1
+select-deny	(select 1 union all select 1) limit 1	b	-	0	(select 1 union all select 1) limit 1
+where-allow	(select 1 union all select 1) limit 1	p = 1	-	0	(select 1 where (p = 1) union all select 1 where (p = 1)) limit 1
+where-allow	(select 1 union all select 1) limit 1	p = 1q = 2	-	0	(select 1 where (p = 1) or (q = 2) union all select 1 where (p = 1) or (q = 2)) limit 1
+where-deny	(select 1 union all select 1) limit 1	p = 1	-	0	(select 1 where not (p = 1) union all select 1 where not (p = 1)) limit 1
+where-deny	(select 1 union all select 1) limit 1	p = 1q = 2	-	0	(select 1 where not (p = 1) and not (q = 2) union all select 1 where not (p = 1) and not (q = 2)) limit 1
+limit-set	(select 1 union all select 1) limit 1	0	-	1	(select 1 union all select 1) limit 0
+limit-set	(select 1 union all select 1) limit 1	5	-	1	(select 1 union all select 1) limit 5
+limit-min	(select 1 union all select 1) limit 1	5	-	1	(select 1 union all select 1) limit 1
+select-allow	(select 1 union all select 1) limit 1	a	-	1	(select 1 union all select 1) limit 1
+select-deny	(select 1 union all select 1) limit 1	b	-	1	(select 1 union all select 1) limit 1
+where-allow	(select 1 union all select 1) limit 1	p = 1	-	1	(select 1 where (p = 1) union all select 1 where (p = 1)) limit 1
+where-deny	(select 1 union all select 1) limit 1	q = 2	-	1	(select 1 where not (q = 2) union all select 1 where not (q = 2)) limit 1
+limit-set	select a from t except select b from u	0	-	0	select a from t except select b from u limit 0
+limit-set	select a from t except select b from u	1	-	0	select a from t except select b from u limit 1
+limit-set	select a from t except select b from u	5	-	0	select a from t except select b from u limit 5
+limit-set	select a from t except select b from u	100	-	0	select a from t except select b from u limit 100
+limit-set	select a from t except select b from u	1000	-	0	select a from t except select b from u limit 1000
+limit-offset	select a from t except select b from u	5	0	0	select a from t except select b from u limit 0, 5
+limit-offset	select a from t except select b from u	10	3	0	select a from t except select b from u limit 3, 10
+limit-offset	select a from t except select b from u	0	7	0	select a from t except select b from u limit 7, 0
+limit-min	select a from t except select b from u	1	-	0	select a from t except select b from u limit 1
+limit-min	select a from t except select b from u	5	-	0	select a from t except select b from u limit 5
+limit-min	select a from t except select b from u	10	-	0	select a from t except select b from u limit 10
+limit-min	select a from t except select b from u	1000	-	0	select a from t except select b from u limit 1000
+select-allow	select a from t except select b from u	a	-	0	!all select items would be removed
+select-allow	select a from t except select b from u	z	-	0	!all select items would be removed
+select-allow	select a from t except select b from u	ab	-	0	select a from t except select b from u
+select-allow	select a from t except select b from u	t.a	-	0	!all select items would be removed
+select-allow	select a from t except select b from u	s	-	0	!all select items would be removed
+select-deny	select a from t except select b from u	a	-	0	!all select items would be removed
+select-deny	select a from t except select b from u	z	-	0	select a from t except select b from u
+select-deny	select a from t except select b from u	ab	-	0	!all select items would be removed
+select-deny	select a from t except select b from u	b	-	0	!all select items would be removed
+where-allow	select a from t except select b from u	p = 1	-	0	select a from t where (p = 1) except select b from u where (p = 1)
+where-allow	select a from t except select b from u	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) except select b from u where (p = 1) or (q = 2)
+where-deny	select a from t except select b from u	p = 1	-	0	select a from t where not (p = 1) except select b from u where not (p = 1)
+where-deny	select a from t except select b from u	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) except select b from u where not (p = 1) and not (q = 2)
+limit-set	select a from t except select b from u	0	-	1	select a from t except select b from u limit 0
+limit-set	select a from t except select b from u	5	-	1	select a from t except select b from u limit 5
+limit-min	select a from t except select b from u	5	-	1	select a from t except select b from u limit 5
+select-allow	select a from t except select b from u	a	-	1	!all select items would be removed
+select-deny	select a from t except select b from u	b	-	1	!all select items would be removed
+where-allow	select a from t except select b from u	p = 1	-	1	select a from t where (p = 1) except select b from u where (p = 1)
+where-deny	select a from t except select b from u	q = 2	-	1	select a from t where not (q = 2) except select b from u where not (q = 2)
+limit-set	with c as (select 1) select * from c	0	-	0	with c as (select 1) select * from c limit 0
+limit-set	with c as (select 1) select * from c	1	-	0	with c as (select 1) select * from c limit 1
+limit-set	with c as (select 1) select * from c	5	-	0	with c as (select 1) select * from c limit 5
+limit-set	with c as (select 1) select * from c	100	-	0	with c as (select 1) select * from c limit 100
+limit-set	with c as (select 1) select * from c	1000	-	0	with c as (select 1) select * from c limit 1000
+limit-offset	with c as (select 1) select * from c	5	0	0	with c as (select 1) select * from c limit 0, 5
+limit-offset	with c as (select 1) select * from c	10	3	0	with c as (select 1) select * from c limit 3, 10
+limit-offset	with c as (select 1) select * from c	0	7	0	with c as (select 1) select * from c limit 7, 0
+limit-min	with c as (select 1) select * from c	1	-	0	with c as (select 1) select * from c limit 1
+limit-min	with c as (select 1) select * from c	5	-	0	with c as (select 1) select * from c limit 5
+limit-min	with c as (select 1) select * from c	10	-	0	with c as (select 1) select * from c limit 10
+limit-min	with c as (select 1) select * from c	1000	-	0	with c as (select 1) select * from c limit 1000
+select-allow	with c as (select 1) select * from c	a	-	0	with c as (select 1) select a from c
+select-allow	with c as (select 1) select * from c	z	-	0	with c as (select 1) select z from c
+select-allow	with c as (select 1) select * from c	ab	-	0	with c as (select 1) select a, b from c
+select-allow	with c as (select 1) select * from c	t.a	-	0	with c as (select 1) select t.a from c
+select-allow	with c as (select 1) select * from c	s	-	0	with c as (select 1) select s from c
+select-deny	with c as (select 1) select * from c	a	-	0	with c as (select 1) select * except (a) from c
+select-deny	with c as (select 1) select * from c	z	-	0	with c as (select 1) select * except (z) from c
+select-deny	with c as (select 1) select * from c	ab	-	0	with c as (select 1) select * except (a, b) from c
+select-deny	with c as (select 1) select * from c	b	-	0	with c as (select 1) select * except (b) from c
+where-allow	with c as (select 1) select * from c	p = 1	-	0	with c as (select 1) select * from c where (p = 1)
+where-allow	with c as (select 1) select * from c	p = 1q = 2	-	0	with c as (select 1) select * from c where (p = 1) or (q = 2)
+where-deny	with c as (select 1) select * from c	p = 1	-	0	with c as (select 1) select * from c where not (p = 1)
+where-deny	with c as (select 1) select * from c	p = 1q = 2	-	0	with c as (select 1) select * from c where not (p = 1) and not (q = 2)
+limit-set	with c as (select 1) select * from c	0	-	1	with c as (select 1) select * from c limit 0
+limit-set	with c as (select 1) select * from c	5	-	1	with c as (select 1) select * from c limit 5
+limit-min	with c as (select 1) select * from c	5	-	1	with c as (select 1) select * from c limit 5
+select-allow	with c as (select 1) select * from c	a	-	1	with c as (select 1) select a from c
+select-deny	with c as (select 1) select * from c	b	-	1	with c as (select 1) select * except (b) from c
+where-allow	with c as (select 1) select * from c	p = 1	-	1	with c as (select 1 where (p = 1)) select * from c where (p = 1)
+where-deny	with c as (select 1) select * from c	q = 2	-	1	with c as (select 1 where not (q = 2)) select * from c where not (q = 2)
+limit-set	with c as (select a from t where k = 1) select c.a from c	0	-	0	with c as (select a from t where k = 1) select c.a from c limit 0
+limit-set	with c as (select a from t where k = 1) select c.a from c	1	-	0	with c as (select a from t where k = 1) select c.a from c limit 1
+limit-set	with c as (select a from t where k = 1) select c.a from c	5	-	0	with c as (select a from t where k = 1) select c.a from c limit 5
+limit-set	with c as (select a from t where k = 1) select c.a from c	100	-	0	with c as (select a from t where k = 1) select c.a from c limit 100
+limit-set	with c as (select a from t where k = 1) select c.a from c	1000	-	0	with c as (select a from t where k = 1) select c.a from c limit 1000
+limit-offset	with c as (select a from t where k = 1) select c.a from c	5	0	0	with c as (select a from t where k = 1) select c.a from c limit 0, 5
+limit-offset	with c as (select a from t where k = 1) select c.a from c	10	3	0	with c as (select a from t where k = 1) select c.a from c limit 3, 10
+limit-offset	with c as (select a from t where k = 1) select c.a from c	0	7	0	with c as (select a from t where k = 1) select c.a from c limit 7, 0
+limit-min	with c as (select a from t where k = 1) select c.a from c	1	-	0	with c as (select a from t where k = 1) select c.a from c limit 1
+limit-min	with c as (select a from t where k = 1) select c.a from c	5	-	0	with c as (select a from t where k = 1) select c.a from c limit 5
+limit-min	with c as (select a from t where k = 1) select c.a from c	10	-	0	with c as (select a from t where k = 1) select c.a from c limit 10
+limit-min	with c as (select a from t where k = 1) select c.a from c	1000	-	0	with c as (select a from t where k = 1) select c.a from c limit 1000
+select-allow	with c as (select a from t where k = 1) select c.a from c	a	-	0	with c as (select a from t where k = 1) select c.a from c
+select-allow	with c as (select a from t where k = 1) select c.a from c	z	-	0	!all select items would be removed
+select-allow	with c as (select a from t where k = 1) select c.a from c	ab	-	0	with c as (select a from t where k = 1) select c.a from c
+select-allow	with c as (select a from t where k = 1) select c.a from c	t.a	-	0	with c as (select a from t where k = 1) select c.a from c
+select-allow	with c as (select a from t where k = 1) select c.a from c	s	-	0	!all select items would be removed
+select-deny	with c as (select a from t where k = 1) select c.a from c	a	-	0	!all select items would be removed
+select-deny	with c as (select a from t where k = 1) select c.a from c	z	-	0	with c as (select a from t where k = 1) select c.a from c
+select-deny	with c as (select a from t where k = 1) select c.a from c	ab	-	0	!all select items would be removed
+select-deny	with c as (select a from t where k = 1) select c.a from c	b	-	0	with c as (select a from t where k = 1) select c.a from c
+where-allow	with c as (select a from t where k = 1) select c.a from c	p = 1	-	0	with c as (select a from t where k = 1) select c.a from c where (p = 1)
+where-allow	with c as (select a from t where k = 1) select c.a from c	p = 1q = 2	-	0	with c as (select a from t where k = 1) select c.a from c where (p = 1) or (q = 2)
+where-deny	with c as (select a from t where k = 1) select c.a from c	p = 1	-	0	with c as (select a from t where k = 1) select c.a from c where not (p = 1)
+where-deny	with c as (select a from t where k = 1) select c.a from c	p = 1q = 2	-	0	with c as (select a from t where k = 1) select c.a from c where not (p = 1) and not (q = 2)
+limit-set	with c as (select a from t where k = 1) select c.a from c	0	-	1	with c as (select a from t where k = 1) select c.a from c limit 0
+limit-set	with c as (select a from t where k = 1) select c.a from c	5	-	1	with c as (select a from t where k = 1) select c.a from c limit 5
+limit-min	with c as (select a from t where k = 1) select c.a from c	5	-	1	with c as (select a from t where k = 1) select c.a from c limit 5
+select-allow	with c as (select a from t where k = 1) select c.a from c	a	-	1	with c as (select a from t where k = 1) select c.a from c
+select-deny	with c as (select a from t where k = 1) select c.a from c	b	-	1	with c as (select a from t where k = 1) select c.a from c
+where-allow	with c as (select a from t where k = 1) select c.a from c	p = 1	-	1	with c as (select a from t where (k = 1) and ((p = 1))) select c.a from c where (p = 1)
+where-deny	with c as (select a from t where k = 1) select c.a from c	q = 2	-	1	with c as (select a from t where (k = 1) and (not (q = 2))) select c.a from c where not (q = 2)
+limit-set	select * from (select a from t) x	0	-	0	select * from (select a from t) x limit 0
+limit-set	select * from (select a from t) x	1	-	0	select * from (select a from t) x limit 1
+limit-set	select * from (select a from t) x	5	-	0	select * from (select a from t) x limit 5
+limit-set	select * from (select a from t) x	100	-	0	select * from (select a from t) x limit 100
+limit-set	select * from (select a from t) x	1000	-	0	select * from (select a from t) x limit 1000
+limit-offset	select * from (select a from t) x	5	0	0	select * from (select a from t) x limit 0, 5
+limit-offset	select * from (select a from t) x	10	3	0	select * from (select a from t) x limit 3, 10
+limit-offset	select * from (select a from t) x	0	7	0	select * from (select a from t) x limit 7, 0
+limit-min	select * from (select a from t) x	1	-	0	select * from (select a from t) x limit 1
+limit-min	select * from (select a from t) x	5	-	0	select * from (select a from t) x limit 5
+limit-min	select * from (select a from t) x	10	-	0	select * from (select a from t) x limit 10
+limit-min	select * from (select a from t) x	1000	-	0	select * from (select a from t) x limit 1000
+select-allow	select * from (select a from t) x	a	-	0	select a from (select a from t) x
+select-allow	select * from (select a from t) x	z	-	0	select z from (select a from t) x
+select-allow	select * from (select a from t) x	ab	-	0	select a, b from (select a from t) x
+select-allow	select * from (select a from t) x	t.a	-	0	select t.a from (select a from t) x
+select-allow	select * from (select a from t) x	s	-	0	select s from (select a from t) x
+select-deny	select * from (select a from t) x	a	-	0	select * except (a) from (select a from t) x
+select-deny	select * from (select a from t) x	z	-	0	select * except (z) from (select a from t) x
+select-deny	select * from (select a from t) x	ab	-	0	select * except (a, b) from (select a from t) x
+select-deny	select * from (select a from t) x	b	-	0	select * except (b) from (select a from t) x
+where-allow	select * from (select a from t) x	p = 1	-	0	select * from (select a from t) x where (p = 1)
+where-allow	select * from (select a from t) x	p = 1q = 2	-	0	select * from (select a from t) x where (p = 1) or (q = 2)
+where-deny	select * from (select a from t) x	p = 1	-	0	select * from (select a from t) x where not (p = 1)
+where-deny	select * from (select a from t) x	p = 1q = 2	-	0	select * from (select a from t) x where not (p = 1) and not (q = 2)
+limit-set	select * from (select a from t) x	0	-	1	select * from (select a from t) x limit 0
+limit-set	select * from (select a from t) x	5	-	1	select * from (select a from t) x limit 5
+limit-min	select * from (select a from t) x	5	-	1	select * from (select a from t) x limit 5
+select-allow	select * from (select a from t) x	a	-	1	select a from (select a from t) x
+select-deny	select * from (select a from t) x	b	-	1	select * except (b) from (select a from t) x
+where-allow	select * from (select a from t) x	p = 1	-	1	select * from (select a from t where (p = 1)) x where (p = 1)
+where-deny	select * from (select a from t) x	q = 2	-	1	select * from (select a from t where not (q = 2)) x where not (q = 2)
+limit-set	select * from (select a from t where k = 2) x	0	-	0	select * from (select a from t where k = 2) x limit 0
+limit-set	select * from (select a from t where k = 2) x	1	-	0	select * from (select a from t where k = 2) x limit 1
+limit-set	select * from (select a from t where k = 2) x	5	-	0	select * from (select a from t where k = 2) x limit 5
+limit-set	select * from (select a from t where k = 2) x	100	-	0	select * from (select a from t where k = 2) x limit 100
+limit-set	select * from (select a from t where k = 2) x	1000	-	0	select * from (select a from t where k = 2) x limit 1000
+limit-offset	select * from (select a from t where k = 2) x	5	0	0	select * from (select a from t where k = 2) x limit 0, 5
+limit-offset	select * from (select a from t where k = 2) x	10	3	0	select * from (select a from t where k = 2) x limit 3, 10
+limit-offset	select * from (select a from t where k = 2) x	0	7	0	select * from (select a from t where k = 2) x limit 7, 0
+limit-min	select * from (select a from t where k = 2) x	1	-	0	select * from (select a from t where k = 2) x limit 1
+limit-min	select * from (select a from t where k = 2) x	5	-	0	select * from (select a from t where k = 2) x limit 5
+limit-min	select * from (select a from t where k = 2) x	10	-	0	select * from (select a from t where k = 2) x limit 10
+limit-min	select * from (select a from t where k = 2) x	1000	-	0	select * from (select a from t where k = 2) x limit 1000
+select-allow	select * from (select a from t where k = 2) x	a	-	0	select a from (select a from t where k = 2) x
+select-allow	select * from (select a from t where k = 2) x	z	-	0	select z from (select a from t where k = 2) x
+select-allow	select * from (select a from t where k = 2) x	ab	-	0	select a, b from (select a from t where k = 2) x
+select-allow	select * from (select a from t where k = 2) x	t.a	-	0	select t.a from (select a from t where k = 2) x
+select-allow	select * from (select a from t where k = 2) x	s	-	0	select s from (select a from t where k = 2) x
+select-deny	select * from (select a from t where k = 2) x	a	-	0	select * except (a) from (select a from t where k = 2) x
+select-deny	select * from (select a from t where k = 2) x	z	-	0	select * except (z) from (select a from t where k = 2) x
+select-deny	select * from (select a from t where k = 2) x	ab	-	0	select * except (a, b) from (select a from t where k = 2) x
+select-deny	select * from (select a from t where k = 2) x	b	-	0	select * except (b) from (select a from t where k = 2) x
+where-allow	select * from (select a from t where k = 2) x	p = 1	-	0	select * from (select a from t where k = 2) x where (p = 1)
+where-allow	select * from (select a from t where k = 2) x	p = 1q = 2	-	0	select * from (select a from t where k = 2) x where (p = 1) or (q = 2)
+where-deny	select * from (select a from t where k = 2) x	p = 1	-	0	select * from (select a from t where k = 2) x where not (p = 1)
+where-deny	select * from (select a from t where k = 2) x	p = 1q = 2	-	0	select * from (select a from t where k = 2) x where not (p = 1) and not (q = 2)
+limit-set	select * from (select a from t where k = 2) x	0	-	1	select * from (select a from t where k = 2) x limit 0
+limit-set	select * from (select a from t where k = 2) x	5	-	1	select * from (select a from t where k = 2) x limit 5
+limit-min	select * from (select a from t where k = 2) x	5	-	1	select * from (select a from t where k = 2) x limit 5
+select-allow	select * from (select a from t where k = 2) x	a	-	1	select a from (select a from t where k = 2) x
+select-deny	select * from (select a from t where k = 2) x	b	-	1	select * except (b) from (select a from t where k = 2) x
+where-allow	select * from (select a from t where k = 2) x	p = 1	-	1	select * from (select a from t where (k = 2) and ((p = 1))) x where (p = 1)
+where-deny	select * from (select a from t where k = 2) x	q = 2	-	1	select * from (select a from t where (k = 2) and (not (q = 2))) x where not (q = 2)
+limit-set	select * from (select * from (select a from t limit 4) y) x	0	-	0	select * from (select * from (select a from t limit 4) y) x limit 0
+limit-set	select * from (select * from (select a from t limit 4) y) x	1	-	0	select * from (select * from (select a from t limit 4) y) x limit 1
+limit-set	select * from (select * from (select a from t limit 4) y) x	5	-	0	select * from (select * from (select a from t limit 4) y) x limit 5
+limit-set	select * from (select * from (select a from t limit 4) y) x	100	-	0	select * from (select * from (select a from t limit 4) y) x limit 100
+limit-set	select * from (select * from (select a from t limit 4) y) x	1000	-	0	select * from (select * from (select a from t limit 4) y) x limit 1000
+limit-offset	select * from (select * from (select a from t limit 4) y) x	5	0	0	select * from (select * from (select a from t limit 4) y) x limit 0, 5
+limit-offset	select * from (select * from (select a from t limit 4) y) x	10	3	0	select * from (select * from (select a from t limit 4) y) x limit 3, 10
+limit-offset	select * from (select * from (select a from t limit 4) y) x	0	7	0	select * from (select * from (select a from t limit 4) y) x limit 7, 0
+limit-min	select * from (select * from (select a from t limit 4) y) x	1	-	0	select * from (select * from (select a from t limit 4) y) x limit 1
+limit-min	select * from (select * from (select a from t limit 4) y) x	5	-	0	select * from (select * from (select a from t limit 4) y) x limit 5
+limit-min	select * from (select * from (select a from t limit 4) y) x	10	-	0	select * from (select * from (select a from t limit 4) y) x limit 10
+limit-min	select * from (select * from (select a from t limit 4) y) x	1000	-	0	select * from (select * from (select a from t limit 4) y) x limit 1000
+select-allow	select * from (select * from (select a from t limit 4) y) x	a	-	0	select a from (select * from (select a from t limit 4) y) x
+select-allow	select * from (select * from (select a from t limit 4) y) x	z	-	0	select z from (select * from (select a from t limit 4) y) x
+select-allow	select * from (select * from (select a from t limit 4) y) x	ab	-	0	select a, b from (select * from (select a from t limit 4) y) x
+select-allow	select * from (select * from (select a from t limit 4) y) x	t.a	-	0	select t.a from (select * from (select a from t limit 4) y) x
+select-allow	select * from (select * from (select a from t limit 4) y) x	s	-	0	select s from (select * from (select a from t limit 4) y) x
+select-deny	select * from (select * from (select a from t limit 4) y) x	a	-	0	select * except (a) from (select * from (select a from t limit 4) y) x
+select-deny	select * from (select * from (select a from t limit 4) y) x	z	-	0	select * except (z) from (select * from (select a from t limit 4) y) x
+select-deny	select * from (select * from (select a from t limit 4) y) x	ab	-	0	select * except (a, b) from (select * from (select a from t limit 4) y) x
+select-deny	select * from (select * from (select a from t limit 4) y) x	b	-	0	select * except (b) from (select * from (select a from t limit 4) y) x
+where-allow	select * from (select * from (select a from t limit 4) y) x	p = 1	-	0	select * from (select * from (select a from t limit 4) y) x where (p = 1)
+where-allow	select * from (select * from (select a from t limit 4) y) x	p = 1q = 2	-	0	select * from (select * from (select a from t limit 4) y) x where (p = 1) or (q = 2)
+where-deny	select * from (select * from (select a from t limit 4) y) x	p = 1	-	0	select * from (select * from (select a from t limit 4) y) x where not (p = 1)
+where-deny	select * from (select * from (select a from t limit 4) y) x	p = 1q = 2	-	0	select * from (select * from (select a from t limit 4) y) x where not (p = 1) and not (q = 2)
+limit-set	select * from (select * from (select a from t limit 4) y) x	0	-	1	select * from (select * from (select a from t limit 0) y) x
+limit-set	select * from (select * from (select a from t limit 4) y) x	5	-	1	select * from (select * from (select a from t limit 5) y) x
+limit-min	select * from (select * from (select a from t limit 4) y) x	5	-	1	select * from (select * from (select a from t limit 4) y) x
+select-allow	select * from (select * from (select a from t limit 4) y) x	a	-	1	select a from (select a from (select a from t limit 4) y) x
+select-deny	select * from (select * from (select a from t limit 4) y) x	b	-	1	select * except (b) from (select * except (b) from (select a from t limit 4) y) x
+where-allow	select * from (select * from (select a from t limit 4) y) x	p = 1	-	1	select * from (select * from (select a from t where (p = 1) limit 4) y where (p = 1)) x where (p = 1)
+where-deny	select * from (select * from (select a from t limit 4) y) x	q = 2	-	1	select * from (select * from (select a from t where not (q = 2) limit 4) y where not (q = 2)) x where not (q = 2)
+limit-set	select * from (select a from t) x where x.a > 0	0	-	0	select * from (select a from t) x where x.a > 0 limit 0
+limit-set	select * from (select a from t) x where x.a > 0	1	-	0	select * from (select a from t) x where x.a > 0 limit 1
+limit-set	select * from (select a from t) x where x.a > 0	5	-	0	select * from (select a from t) x where x.a > 0 limit 5
+limit-set	select * from (select a from t) x where x.a > 0	100	-	0	select * from (select a from t) x where x.a > 0 limit 100
+limit-set	select * from (select a from t) x where x.a > 0	1000	-	0	select * from (select a from t) x where x.a > 0 limit 1000
+limit-offset	select * from (select a from t) x where x.a > 0	5	0	0	select * from (select a from t) x where x.a > 0 limit 0, 5
+limit-offset	select * from (select a from t) x where x.a > 0	10	3	0	select * from (select a from t) x where x.a > 0 limit 3, 10
+limit-offset	select * from (select a from t) x where x.a > 0	0	7	0	select * from (select a from t) x where x.a > 0 limit 7, 0
+limit-min	select * from (select a from t) x where x.a > 0	1	-	0	select * from (select a from t) x where x.a > 0 limit 1
+limit-min	select * from (select a from t) x where x.a > 0	5	-	0	select * from (select a from t) x where x.a > 0 limit 5
+limit-min	select * from (select a from t) x where x.a > 0	10	-	0	select * from (select a from t) x where x.a > 0 limit 10
+limit-min	select * from (select a from t) x where x.a > 0	1000	-	0	select * from (select a from t) x where x.a > 0 limit 1000
+select-allow	select * from (select a from t) x where x.a > 0	a	-	0	select a from (select a from t) x where x.a > 0
+select-allow	select * from (select a from t) x where x.a > 0	z	-	0	select z from (select a from t) x where x.a > 0
+select-allow	select * from (select a from t) x where x.a > 0	ab	-	0	select a, b from (select a from t) x where x.a > 0
+select-allow	select * from (select a from t) x where x.a > 0	t.a	-	0	select t.a from (select a from t) x where x.a > 0
+select-allow	select * from (select a from t) x where x.a > 0	s	-	0	select s from (select a from t) x where x.a > 0
+select-deny	select * from (select a from t) x where x.a > 0	a	-	0	select * except (a) from (select a from t) x where x.a > 0
+select-deny	select * from (select a from t) x where x.a > 0	z	-	0	select * except (z) from (select a from t) x where x.a > 0
+select-deny	select * from (select a from t) x where x.a > 0	ab	-	0	select * except (a, b) from (select a from t) x where x.a > 0
+select-deny	select * from (select a from t) x where x.a > 0	b	-	0	select * except (b) from (select a from t) x where x.a > 0
+where-allow	select * from (select a from t) x where x.a > 0	p = 1	-	0	select * from (select a from t) x where (x.a > 0) and ((p = 1))
+where-allow	select * from (select a from t) x where x.a > 0	p = 1q = 2	-	0	select * from (select a from t) x where (x.a > 0) and ((p = 1) or (q = 2))
+where-deny	select * from (select a from t) x where x.a > 0	p = 1	-	0	select * from (select a from t) x where (x.a > 0) and (not (p = 1))
+where-deny	select * from (select a from t) x where x.a > 0	p = 1q = 2	-	0	select * from (select a from t) x where (x.a > 0) and (not (p = 1) and not (q = 2))
+limit-set	select * from (select a from t) x where x.a > 0	0	-	1	select * from (select a from t) x where x.a > 0 limit 0
+limit-set	select * from (select a from t) x where x.a > 0	5	-	1	select * from (select a from t) x where x.a > 0 limit 5
+limit-min	select * from (select a from t) x where x.a > 0	5	-	1	select * from (select a from t) x where x.a > 0 limit 5
+select-allow	select * from (select a from t) x where x.a > 0	a	-	1	select a from (select a from t) x where x.a > 0
+select-deny	select * from (select a from t) x where x.a > 0	b	-	1	select * except (b) from (select a from t) x where x.a > 0
+where-allow	select * from (select a from t) x where x.a > 0	p = 1	-	1	select * from (select a from t where (p = 1)) x where (x.a > 0) and ((p = 1))
+where-deny	select * from (select a from t) x where x.a > 0	q = 2	-	1	select * from (select a from t where not (q = 2)) x where (x.a > 0) and (not (q = 2))
+limit-set	select a from t where a in (select a from u)	0	-	0	select a from t where a in (select a from u) limit 0
+limit-set	select a from t where a in (select a from u)	1	-	0	select a from t where a in (select a from u) limit 1
+limit-set	select a from t where a in (select a from u)	5	-	0	select a from t where a in (select a from u) limit 5
+limit-set	select a from t where a in (select a from u)	100	-	0	select a from t where a in (select a from u) limit 100
+limit-set	select a from t where a in (select a from u)	1000	-	0	select a from t where a in (select a from u) limit 1000
+limit-offset	select a from t where a in (select a from u)	5	0	0	select a from t where a in (select a from u) limit 0, 5
+limit-offset	select a from t where a in (select a from u)	10	3	0	select a from t where a in (select a from u) limit 3, 10
+limit-offset	select a from t where a in (select a from u)	0	7	0	select a from t where a in (select a from u) limit 7, 0
+limit-min	select a from t where a in (select a from u)	1	-	0	select a from t where a in (select a from u) limit 1
+limit-min	select a from t where a in (select a from u)	5	-	0	select a from t where a in (select a from u) limit 5
+limit-min	select a from t where a in (select a from u)	10	-	0	select a from t where a in (select a from u) limit 10
+limit-min	select a from t where a in (select a from u)	1000	-	0	select a from t where a in (select a from u) limit 1000
+select-allow	select a from t where a in (select a from u)	a	-	0	select a from t where a in (select a from u)
+select-allow	select a from t where a in (select a from u)	z	-	0	!all select items would be removed
+select-allow	select a from t where a in (select a from u)	ab	-	0	select a from t where a in (select a from u)
+select-allow	select a from t where a in (select a from u)	t.a	-	0	select a from t where a in (select a from u)
+select-allow	select a from t where a in (select a from u)	s	-	0	!all select items would be removed
+select-deny	select a from t where a in (select a from u)	a	-	0	!all select items would be removed
+select-deny	select a from t where a in (select a from u)	z	-	0	select a from t where a in (select a from u)
+select-deny	select a from t where a in (select a from u)	ab	-	0	!all select items would be removed
+select-deny	select a from t where a in (select a from u)	b	-	0	select a from t where a in (select a from u)
+where-allow	select a from t where a in (select a from u)	p = 1	-	0	select a from t where (a in (select a from u)) and ((p = 1))
+where-allow	select a from t where a in (select a from u)	p = 1q = 2	-	0	select a from t where (a in (select a from u)) and ((p = 1) or (q = 2))
+where-deny	select a from t where a in (select a from u)	p = 1	-	0	select a from t where (a in (select a from u)) and (not (p = 1))
+where-deny	select a from t where a in (select a from u)	p = 1q = 2	-	0	select a from t where (a in (select a from u)) and (not (p = 1) and not (q = 2))
+limit-set	select a from t where a in (select a from u)	0	-	1	select a from t where a in (select a from u) limit 0
+limit-set	select a from t where a in (select a from u)	5	-	1	select a from t where a in (select a from u) limit 5
+limit-min	select a from t where a in (select a from u)	5	-	1	select a from t where a in (select a from u) limit 5
+select-allow	select a from t where a in (select a from u)	a	-	1	select a from t where a in (select a from u)
+select-deny	select a from t where a in (select a from u)	b	-	1	select a from t where a in (select a from u)
+where-allow	select a from t where a in (select a from u)	p = 1	-	1	select a from t where (a in (select a from u where (p = 1))) and ((p = 1))
+where-deny	select a from t where a in (select a from u)	q = 2	-	1	select a from t where (a in (select a from u where not (q = 2))) and (not (q = 2))
+limit-set	select a from t where a not in (select a from u)	0	-	0	select a from t where a not in (select a from u) limit 0
+limit-set	select a from t where a not in (select a from u)	1	-	0	select a from t where a not in (select a from u) limit 1
+limit-set	select a from t where a not in (select a from u)	5	-	0	select a from t where a not in (select a from u) limit 5
+limit-set	select a from t where a not in (select a from u)	100	-	0	select a from t where a not in (select a from u) limit 100
+limit-set	select a from t where a not in (select a from u)	1000	-	0	select a from t where a not in (select a from u) limit 1000
+limit-offset	select a from t where a not in (select a from u)	5	0	0	select a from t where a not in (select a from u) limit 0, 5
+limit-offset	select a from t where a not in (select a from u)	10	3	0	select a from t where a not in (select a from u) limit 3, 10
+limit-offset	select a from t where a not in (select a from u)	0	7	0	select a from t where a not in (select a from u) limit 7, 0
+limit-min	select a from t where a not in (select a from u)	1	-	0	select a from t where a not in (select a from u) limit 1
+limit-min	select a from t where a not in (select a from u)	5	-	0	select a from t where a not in (select a from u) limit 5
+limit-min	select a from t where a not in (select a from u)	10	-	0	select a from t where a not in (select a from u) limit 10
+limit-min	select a from t where a not in (select a from u)	1000	-	0	select a from t where a not in (select a from u) limit 1000
+select-allow	select a from t where a not in (select a from u)	a	-	0	select a from t where a not in (select a from u)
+select-allow	select a from t where a not in (select a from u)	z	-	0	!all select items would be removed
+select-allow	select a from t where a not in (select a from u)	ab	-	0	select a from t where a not in (select a from u)
+select-allow	select a from t where a not in (select a from u)	t.a	-	0	select a from t where a not in (select a from u)
+select-allow	select a from t where a not in (select a from u)	s	-	0	!all select items would be removed
+select-deny	select a from t where a not in (select a from u)	a	-	0	!all select items would be removed
+select-deny	select a from t where a not in (select a from u)	z	-	0	select a from t where a not in (select a from u)
+select-deny	select a from t where a not in (select a from u)	ab	-	0	!all select items would be removed
+select-deny	select a from t where a not in (select a from u)	b	-	0	select a from t where a not in (select a from u)
+where-allow	select a from t where a not in (select a from u)	p = 1	-	0	select a from t where (a not in (select a from u)) and ((p = 1))
+where-allow	select a from t where a not in (select a from u)	p = 1q = 2	-	0	select a from t where (a not in (select a from u)) and ((p = 1) or (q = 2))
+where-deny	select a from t where a not in (select a from u)	p = 1	-	0	select a from t where (a not in (select a from u)) and (not (p = 1))
+where-deny	select a from t where a not in (select a from u)	p = 1q = 2	-	0	select a from t where (a not in (select a from u)) and (not (p = 1) and not (q = 2))
+limit-set	select a from t where a not in (select a from u)	0	-	1	select a from t where a not in (select a from u) limit 0
+limit-set	select a from t where a not in (select a from u)	5	-	1	select a from t where a not in (select a from u) limit 5
+limit-min	select a from t where a not in (select a from u)	5	-	1	select a from t where a not in (select a from u) limit 5
+select-allow	select a from t where a not in (select a from u)	a	-	1	select a from t where a not in (select a from u)
+select-deny	select a from t where a not in (select a from u)	b	-	1	select a from t where a not in (select a from u)
+where-allow	select a from t where a not in (select a from u)	p = 1	-	1	select a from t where (a not in (select a from u where (p = 1))) and ((p = 1))
+where-deny	select a from t where a not in (select a from u)	q = 2	-	1	select a from t where (a not in (select a from u where not (q = 2))) and (not (q = 2))
+limit-set	select a from t where exists (select 1 from u)	0	-	0	select a from t where exists (select 1 from u) limit 0
+limit-set	select a from t where exists (select 1 from u)	1	-	0	select a from t where exists (select 1 from u) limit 1
+limit-set	select a from t where exists (select 1 from u)	5	-	0	select a from t where exists (select 1 from u) limit 5
+limit-set	select a from t where exists (select 1 from u)	100	-	0	select a from t where exists (select 1 from u) limit 100
+limit-set	select a from t where exists (select 1 from u)	1000	-	0	select a from t where exists (select 1 from u) limit 1000
+limit-offset	select a from t where exists (select 1 from u)	5	0	0	select a from t where exists (select 1 from u) limit 0, 5
+limit-offset	select a from t where exists (select 1 from u)	10	3	0	select a from t where exists (select 1 from u) limit 3, 10
+limit-offset	select a from t where exists (select 1 from u)	0	7	0	select a from t where exists (select 1 from u) limit 7, 0
+limit-min	select a from t where exists (select 1 from u)	1	-	0	select a from t where exists (select 1 from u) limit 1
+limit-min	select a from t where exists (select 1 from u)	5	-	0	select a from t where exists (select 1 from u) limit 5
+limit-min	select a from t where exists (select 1 from u)	10	-	0	select a from t where exists (select 1 from u) limit 10
+limit-min	select a from t where exists (select 1 from u)	1000	-	0	select a from t where exists (select 1 from u) limit 1000
+select-allow	select a from t where exists (select 1 from u)	a	-	0	select a from t where exists (select 1 from u)
+select-allow	select a from t where exists (select 1 from u)	z	-	0	!all select items would be removed
+select-allow	select a from t where exists (select 1 from u)	ab	-	0	select a from t where exists (select 1 from u)
+select-allow	select a from t where exists (select 1 from u)	t.a	-	0	select a from t where exists (select 1 from u)
+select-allow	select a from t where exists (select 1 from u)	s	-	0	!all select items would be removed
+select-deny	select a from t where exists (select 1 from u)	a	-	0	!all select items would be removed
+select-deny	select a from t where exists (select 1 from u)	z	-	0	select a from t where exists (select 1 from u)
+select-deny	select a from t where exists (select 1 from u)	ab	-	0	!all select items would be removed
+select-deny	select a from t where exists (select 1 from u)	b	-	0	select a from t where exists (select 1 from u)
+where-allow	select a from t where exists (select 1 from u)	p = 1	-	0	select a from t where (exists (select 1 from u)) and ((p = 1))
+where-allow	select a from t where exists (select 1 from u)	p = 1q = 2	-	0	select a from t where (exists (select 1 from u)) and ((p = 1) or (q = 2))
+where-deny	select a from t where exists (select 1 from u)	p = 1	-	0	select a from t where (exists (select 1 from u)) and (not (p = 1))
+where-deny	select a from t where exists (select 1 from u)	p = 1q = 2	-	0	select a from t where (exists (select 1 from u)) and (not (p = 1) and not (q = 2))
+limit-set	select a from t where exists (select 1 from u)	0	-	1	select a from t where exists (select 1 from u) limit 0
+limit-set	select a from t where exists (select 1 from u)	5	-	1	select a from t where exists (select 1 from u) limit 5
+limit-min	select a from t where exists (select 1 from u)	5	-	1	select a from t where exists (select 1 from u) limit 5
+select-allow	select a from t where exists (select 1 from u)	a	-	1	select a from t where exists (select 1 from u)
+select-deny	select a from t where exists (select 1 from u)	b	-	1	select a from t where exists (select 1 from u)
+where-allow	select a from t where exists (select 1 from u)	p = 1	-	1	select a from t where (exists (select 1 from u where (p = 1))) and ((p = 1))
+where-deny	select a from t where exists (select 1 from u)	q = 2	-	1	select a from t where (exists (select 1 from u where not (q = 2))) and (not (q = 2))
+limit-set	select a from t where a = (select max(a) from u)	0	-	0	select a from t where a = (select max(a) from u) limit 0
+limit-set	select a from t where a = (select max(a) from u)	1	-	0	select a from t where a = (select max(a) from u) limit 1
+limit-set	select a from t where a = (select max(a) from u)	5	-	0	select a from t where a = (select max(a) from u) limit 5
+limit-set	select a from t where a = (select max(a) from u)	100	-	0	select a from t where a = (select max(a) from u) limit 100
+limit-set	select a from t where a = (select max(a) from u)	1000	-	0	select a from t where a = (select max(a) from u) limit 1000
+limit-offset	select a from t where a = (select max(a) from u)	5	0	0	select a from t where a = (select max(a) from u) limit 0, 5
+limit-offset	select a from t where a = (select max(a) from u)	10	3	0	select a from t where a = (select max(a) from u) limit 3, 10
+limit-offset	select a from t where a = (select max(a) from u)	0	7	0	select a from t where a = (select max(a) from u) limit 7, 0
+limit-min	select a from t where a = (select max(a) from u)	1	-	0	select a from t where a = (select max(a) from u) limit 1
+limit-min	select a from t where a = (select max(a) from u)	5	-	0	select a from t where a = (select max(a) from u) limit 5
+limit-min	select a from t where a = (select max(a) from u)	10	-	0	select a from t where a = (select max(a) from u) limit 10
+limit-min	select a from t where a = (select max(a) from u)	1000	-	0	select a from t where a = (select max(a) from u) limit 1000
+select-allow	select a from t where a = (select max(a) from u)	a	-	0	select a from t where a = (select max(a) from u)
+select-allow	select a from t where a = (select max(a) from u)	z	-	0	!all select items would be removed
+select-allow	select a from t where a = (select max(a) from u)	ab	-	0	select a from t where a = (select max(a) from u)
+select-allow	select a from t where a = (select max(a) from u)	t.a	-	0	select a from t where a = (select max(a) from u)
+select-allow	select a from t where a = (select max(a) from u)	s	-	0	!all select items would be removed
+select-deny	select a from t where a = (select max(a) from u)	a	-	0	!all select items would be removed
+select-deny	select a from t where a = (select max(a) from u)	z	-	0	select a from t where a = (select max(a) from u)
+select-deny	select a from t where a = (select max(a) from u)	ab	-	0	!all select items would be removed
+select-deny	select a from t where a = (select max(a) from u)	b	-	0	select a from t where a = (select max(a) from u)
+where-allow	select a from t where a = (select max(a) from u)	p = 1	-	0	select a from t where (a = (select max(a) from u)) and ((p = 1))
+where-allow	select a from t where a = (select max(a) from u)	p = 1q = 2	-	0	select a from t where (a = (select max(a) from u)) and ((p = 1) or (q = 2))
+where-deny	select a from t where a = (select max(a) from u)	p = 1	-	0	select a from t where (a = (select max(a) from u)) and (not (p = 1))
+where-deny	select a from t where a = (select max(a) from u)	p = 1q = 2	-	0	select a from t where (a = (select max(a) from u)) and (not (p = 1) and not (q = 2))
+limit-set	select a from t where a = (select max(a) from u)	0	-	1	select a from t where a = (select max(a) from u) limit 0
+limit-set	select a from t where a = (select max(a) from u)	5	-	1	select a from t where a = (select max(a) from u) limit 5
+limit-min	select a from t where a = (select max(a) from u)	5	-	1	select a from t where a = (select max(a) from u) limit 5
+select-allow	select a from t where a = (select max(a) from u)	a	-	1	select a from t where a = (select max(a) from u)
+select-deny	select a from t where a = (select max(a) from u)	b	-	1	select a from t where a = (select max(a) from u)
+where-allow	select a from t where a = (select max(a) from u)	p = 1	-	1	select a from t where (a = (select max(a) from u where (p = 1))) and ((p = 1))
+where-deny	select a from t where a = (select max(a) from u)	q = 2	-	1	select a from t where (a = (select max(a) from u where not (q = 2))) and (not (q = 2))
+limit-set	select a from t join u on t.k = u.k	0	-	0	select a from t join u on t.k = u.k limit 0
+limit-set	select a from t join u on t.k = u.k	1	-	0	select a from t join u on t.k = u.k limit 1
+limit-set	select a from t join u on t.k = u.k	5	-	0	select a from t join u on t.k = u.k limit 5
+limit-set	select a from t join u on t.k = u.k	100	-	0	select a from t join u on t.k = u.k limit 100
+limit-set	select a from t join u on t.k = u.k	1000	-	0	select a from t join u on t.k = u.k limit 1000
+limit-offset	select a from t join u on t.k = u.k	5	0	0	select a from t join u on t.k = u.k limit 0, 5
+limit-offset	select a from t join u on t.k = u.k	10	3	0	select a from t join u on t.k = u.k limit 3, 10
+limit-offset	select a from t join u on t.k = u.k	0	7	0	select a from t join u on t.k = u.k limit 7, 0
+limit-min	select a from t join u on t.k = u.k	1	-	0	select a from t join u on t.k = u.k limit 1
+limit-min	select a from t join u on t.k = u.k	5	-	0	select a from t join u on t.k = u.k limit 5
+limit-min	select a from t join u on t.k = u.k	10	-	0	select a from t join u on t.k = u.k limit 10
+limit-min	select a from t join u on t.k = u.k	1000	-	0	select a from t join u on t.k = u.k limit 1000
+select-allow	select a from t join u on t.k = u.k	a	-	0	select a from t join u on t.k = u.k
+select-allow	select a from t join u on t.k = u.k	z	-	0	!all select items would be removed
+select-allow	select a from t join u on t.k = u.k	ab	-	0	select a from t join u on t.k = u.k
+select-allow	select a from t join u on t.k = u.k	t.a	-	0	select a from t join u on t.k = u.k
+select-allow	select a from t join u on t.k = u.k	s	-	0	!all select items would be removed
+select-deny	select a from t join u on t.k = u.k	a	-	0	!all select items would be removed
+select-deny	select a from t join u on t.k = u.k	z	-	0	select a from t join u on t.k = u.k
+select-deny	select a from t join u on t.k = u.k	ab	-	0	!all select items would be removed
+select-deny	select a from t join u on t.k = u.k	b	-	0	select a from t join u on t.k = u.k
+where-allow	select a from t join u on t.k = u.k	p = 1	-	0	select a from t join u on t.k = u.k where (p = 1)
+where-allow	select a from t join u on t.k = u.k	p = 1q = 2	-	0	select a from t join u on t.k = u.k where (p = 1) or (q = 2)
+where-deny	select a from t join u on t.k = u.k	p = 1	-	0	select a from t join u on t.k = u.k where not (p = 1)
+where-deny	select a from t join u on t.k = u.k	p = 1q = 2	-	0	select a from t join u on t.k = u.k where not (p = 1) and not (q = 2)
+limit-set	select a from t join u on t.k = u.k	0	-	1	select a from t join u on t.k = u.k limit 0
+limit-set	select a from t join u on t.k = u.k	5	-	1	select a from t join u on t.k = u.k limit 5
+limit-min	select a from t join u on t.k = u.k	5	-	1	select a from t join u on t.k = u.k limit 5
+select-allow	select a from t join u on t.k = u.k	a	-	1	select a from t join u on t.k = u.k
+select-deny	select a from t join u on t.k = u.k	b	-	1	select a from t join u on t.k = u.k
+where-allow	select a from t join u on t.k = u.k	p = 1	-	1	select a from t join u on t.k = u.k where (p = 1)
+where-deny	select a from t join u on t.k = u.k	q = 2	-	1	select a from t join u on t.k = u.k where not (q = 2)
+limit-set	select a from t, u	0	-	0	select a from t, u limit 0
+limit-set	select a from t, u	1	-	0	select a from t, u limit 1
+limit-set	select a from t, u	5	-	0	select a from t, u limit 5
+limit-set	select a from t, u	100	-	0	select a from t, u limit 100
+limit-set	select a from t, u	1000	-	0	select a from t, u limit 1000
+limit-offset	select a from t, u	5	0	0	select a from t, u limit 0, 5
+limit-offset	select a from t, u	10	3	0	select a from t, u limit 3, 10
+limit-offset	select a from t, u	0	7	0	select a from t, u limit 7, 0
+limit-min	select a from t, u	1	-	0	select a from t, u limit 1
+limit-min	select a from t, u	5	-	0	select a from t, u limit 5
+limit-min	select a from t, u	10	-	0	select a from t, u limit 10
+limit-min	select a from t, u	1000	-	0	select a from t, u limit 1000
+select-allow	select a from t, u	a	-	0	select a from t, u
+select-allow	select a from t, u	z	-	0	!all select items would be removed
+select-allow	select a from t, u	ab	-	0	select a from t, u
+select-allow	select a from t, u	t.a	-	0	select a from t, u
+select-allow	select a from t, u	s	-	0	!all select items would be removed
+select-deny	select a from t, u	a	-	0	!all select items would be removed
+select-deny	select a from t, u	z	-	0	select a from t, u
+select-deny	select a from t, u	ab	-	0	!all select items would be removed
+select-deny	select a from t, u	b	-	0	select a from t, u
+where-allow	select a from t, u	p = 1	-	0	select a from t, u where (p = 1)
+where-allow	select a from t, u	p = 1q = 2	-	0	select a from t, u where (p = 1) or (q = 2)
+where-deny	select a from t, u	p = 1	-	0	select a from t, u where not (p = 1)
+where-deny	select a from t, u	p = 1q = 2	-	0	select a from t, u where not (p = 1) and not (q = 2)
+limit-set	select a from t, u	0	-	1	select a from t, u limit 0
+limit-set	select a from t, u	5	-	1	select a from t, u limit 5
+limit-min	select a from t, u	5	-	1	select a from t, u limit 5
+select-allow	select a from t, u	a	-	1	select a from t, u
+select-deny	select a from t, u	b	-	1	select a from t, u
+where-allow	select a from t, u	p = 1	-	1	select a from t, u where (p = 1)
+where-deny	select a from t, u	q = 2	-	1	select a from t, u where not (q = 2)
+limit-set	select rank() over (partition by a order by b) as r from t	0	-	0	select rank() over (partition by a order by b) as r from t limit 0
+limit-set	select rank() over (partition by a order by b) as r from t	1	-	0	select rank() over (partition by a order by b) as r from t limit 1
+limit-set	select rank() over (partition by a order by b) as r from t	5	-	0	select rank() over (partition by a order by b) as r from t limit 5
+limit-set	select rank() over (partition by a order by b) as r from t	100	-	0	select rank() over (partition by a order by b) as r from t limit 100
+limit-set	select rank() over (partition by a order by b) as r from t	1000	-	0	select rank() over (partition by a order by b) as r from t limit 1000
+limit-offset	select rank() over (partition by a order by b) as r from t	5	0	0	select rank() over (partition by a order by b) as r from t limit 0, 5
+limit-offset	select rank() over (partition by a order by b) as r from t	10	3	0	select rank() over (partition by a order by b) as r from t limit 3, 10
+limit-offset	select rank() over (partition by a order by b) as r from t	0	7	0	select rank() over (partition by a order by b) as r from t limit 7, 0
+limit-min	select rank() over (partition by a order by b) as r from t	1	-	0	select rank() over (partition by a order by b) as r from t limit 1
+limit-min	select rank() over (partition by a order by b) as r from t	5	-	0	select rank() over (partition by a order by b) as r from t limit 5
+limit-min	select rank() over (partition by a order by b) as r from t	10	-	0	select rank() over (partition by a order by b) as r from t limit 10
+limit-min	select rank() over (partition by a order by b) as r from t	1000	-	0	select rank() over (partition by a order by b) as r from t limit 1000
+select-allow	select rank() over (partition by a order by b) as r from t	a	-	0	!all select items would be removed
+select-allow	select rank() over (partition by a order by b) as r from t	z	-	0	!all select items would be removed
+select-allow	select rank() over (partition by a order by b) as r from t	ab	-	0	select rank() over (partition by a order by b) as r from t
+select-allow	select rank() over (partition by a order by b) as r from t	t.a	-	0	!all select items would be removed
+select-allow	select rank() over (partition by a order by b) as r from t	s	-	0	!all select items would be removed
+select-deny	select rank() over (partition by a order by b) as r from t	a	-	0	!all select items would be removed
+select-deny	select rank() over (partition by a order by b) as r from t	z	-	0	select rank() over (partition by a order by b) as r from t
+select-deny	select rank() over (partition by a order by b) as r from t	ab	-	0	!all select items would be removed
+select-deny	select rank() over (partition by a order by b) as r from t	b	-	0	!all select items would be removed
+where-allow	select rank() over (partition by a order by b) as r from t	p = 1	-	0	select rank() over (partition by a order by b) as r from t where (p = 1)
+where-allow	select rank() over (partition by a order by b) as r from t	p = 1q = 2	-	0	select rank() over (partition by a order by b) as r from t where (p = 1) or (q = 2)
+where-deny	select rank() over (partition by a order by b) as r from t	p = 1	-	0	select rank() over (partition by a order by b) as r from t where not (p = 1)
+where-deny	select rank() over (partition by a order by b) as r from t	p = 1q = 2	-	0	select rank() over (partition by a order by b) as r from t where not (p = 1) and not (q = 2)
+limit-set	select rank() over (partition by a order by b) as r from t	0	-	1	select rank() over (partition by a order by b) as r from t limit 0
+limit-set	select rank() over (partition by a order by b) as r from t	5	-	1	select rank() over (partition by a order by b) as r from t limit 5
+limit-min	select rank() over (partition by a order by b) as r from t	5	-	1	select rank() over (partition by a order by b) as r from t limit 5
+select-allow	select rank() over (partition by a order by b) as r from t	a	-	1	!all select items would be removed
+select-deny	select rank() over (partition by a order by b) as r from t	b	-	1	!all select items would be removed
+where-allow	select rank() over (partition by a order by b) as r from t	p = 1	-	1	select rank() over (partition by a order by b) as r from t where (p = 1)
+where-deny	select rank() over (partition by a order by b) as r from t	q = 2	-	1	select rank() over (partition by a order by b) as r from t where not (q = 2)
+limit-set	select a from t order by row_number() over (partition by a order by b)	0	-	0	select a from t order by row_number() over (partition by a order by b) limit 0
+limit-set	select a from t order by row_number() over (partition by a order by b)	1	-	0	select a from t order by row_number() over (partition by a order by b) limit 1
+limit-set	select a from t order by row_number() over (partition by a order by b)	5	-	0	select a from t order by row_number() over (partition by a order by b) limit 5
+limit-set	select a from t order by row_number() over (partition by a order by b)	100	-	0	select a from t order by row_number() over (partition by a order by b) limit 100
+limit-set	select a from t order by row_number() over (partition by a order by b)	1000	-	0	select a from t order by row_number() over (partition by a order by b) limit 1000
+limit-offset	select a from t order by row_number() over (partition by a order by b)	5	0	0	select a from t order by row_number() over (partition by a order by b) limit 0, 5
+limit-offset	select a from t order by row_number() over (partition by a order by b)	10	3	0	select a from t order by row_number() over (partition by a order by b) limit 3, 10
+limit-offset	select a from t order by row_number() over (partition by a order by b)	0	7	0	select a from t order by row_number() over (partition by a order by b) limit 7, 0
+limit-min	select a from t order by row_number() over (partition by a order by b)	1	-	0	select a from t order by row_number() over (partition by a order by b) limit 1
+limit-min	select a from t order by row_number() over (partition by a order by b)	5	-	0	select a from t order by row_number() over (partition by a order by b) limit 5
+limit-min	select a from t order by row_number() over (partition by a order by b)	10	-	0	select a from t order by row_number() over (partition by a order by b) limit 10
+limit-min	select a from t order by row_number() over (partition by a order by b)	1000	-	0	select a from t order by row_number() over (partition by a order by b) limit 1000
+select-allow	select a from t order by row_number() over (partition by a order by b)	a	-	0	select a from t order by row_number() over (partition by a order by b)
+select-allow	select a from t order by row_number() over (partition by a order by b)	z	-	0	!all select items would be removed
+select-allow	select a from t order by row_number() over (partition by a order by b)	ab	-	0	select a from t order by row_number() over (partition by a order by b)
+select-allow	select a from t order by row_number() over (partition by a order by b)	t.a	-	0	select a from t order by row_number() over (partition by a order by b)
+select-allow	select a from t order by row_number() over (partition by a order by b)	s	-	0	!all select items would be removed
+select-deny	select a from t order by row_number() over (partition by a order by b)	a	-	0	!all select items would be removed
+select-deny	select a from t order by row_number() over (partition by a order by b)	z	-	0	select a from t order by row_number() over (partition by a order by b)
+select-deny	select a from t order by row_number() over (partition by a order by b)	ab	-	0	!all select items would be removed
+select-deny	select a from t order by row_number() over (partition by a order by b)	b	-	0	select a from t order by row_number() over (partition by a order by b)
+where-allow	select a from t order by row_number() over (partition by a order by b)	p = 1	-	0	select a from t where (p = 1) order by row_number() over (partition by a order by b)
+where-allow	select a from t order by row_number() over (partition by a order by b)	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) order by row_number() over (partition by a order by b)
+where-deny	select a from t order by row_number() over (partition by a order by b)	p = 1	-	0	select a from t where not (p = 1) order by row_number() over (partition by a order by b)
+where-deny	select a from t order by row_number() over (partition by a order by b)	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) order by row_number() over (partition by a order by b)
+limit-set	select a from t order by row_number() over (partition by a order by b)	0	-	1	select a from t order by row_number() over (partition by a order by b) limit 0
+limit-set	select a from t order by row_number() over (partition by a order by b)	5	-	1	select a from t order by row_number() over (partition by a order by b) limit 5
+limit-min	select a from t order by row_number() over (partition by a order by b)	5	-	1	select a from t order by row_number() over (partition by a order by b) limit 5
+select-allow	select a from t order by row_number() over (partition by a order by b)	a	-	1	select a from t order by row_number() over (partition by a order by b)
+select-deny	select a from t order by row_number() over (partition by a order by b)	b	-	1	select a from t order by row_number() over (partition by a order by b)
+where-allow	select a from t order by row_number() over (partition by a order by b)	p = 1	-	1	select a from t where (p = 1) order by row_number() over (partition by a order by b)
+where-deny	select a from t order by row_number() over (partition by a order by b)	q = 2	-	1	select a from t where not (q = 2) order by row_number() over (partition by a order by b)
+limit-set	insert into t select a from u	0	-	0	insert into t select a from u limit 0
+limit-set	insert into t select a from u	1	-	0	insert into t select a from u limit 1
+limit-set	insert into t select a from u	5	-	0	insert into t select a from u limit 5
+limit-set	insert into t select a from u	100	-	0	insert into t select a from u limit 100
+limit-set	insert into t select a from u	1000	-	0	insert into t select a from u limit 1000
+limit-offset	insert into t select a from u	5	0	0	insert into t select a from u limit 0, 5
+limit-offset	insert into t select a from u	10	3	0	insert into t select a from u limit 3, 10
+limit-offset	insert into t select a from u	0	7	0	insert into t select a from u limit 7, 0
+limit-min	insert into t select a from u	1	-	0	insert into t select a from u limit 1
+limit-min	insert into t select a from u	5	-	0	insert into t select a from u limit 5
+limit-min	insert into t select a from u	10	-	0	insert into t select a from u limit 10
+limit-min	insert into t select a from u	1000	-	0	insert into t select a from u limit 1000
+select-allow	insert into t select a from u	a	-	0	insert into t select a from u
+select-allow	insert into t select a from u	z	-	0	!all select items would be removed
+select-allow	insert into t select a from u	ab	-	0	insert into t select a from u
+select-allow	insert into t select a from u	t.a	-	0	insert into t select a from u
+select-allow	insert into t select a from u	s	-	0	!all select items would be removed
+select-deny	insert into t select a from u	a	-	0	!all select items would be removed
+select-deny	insert into t select a from u	z	-	0	insert into t select a from u
+select-deny	insert into t select a from u	ab	-	0	!all select items would be removed
+select-deny	insert into t select a from u	b	-	0	insert into t select a from u
+where-allow	insert into t select a from u	p = 1	-	0	insert into t select a from u where (p = 1)
+where-allow	insert into t select a from u	p = 1q = 2	-	0	insert into t select a from u where (p = 1) or (q = 2)
+where-deny	insert into t select a from u	p = 1	-	0	insert into t select a from u where not (p = 1)
+where-deny	insert into t select a from u	p = 1q = 2	-	0	insert into t select a from u where not (p = 1) and not (q = 2)
+limit-set	insert into t select a from u	0	-	1	insert into t select a from u limit 0
+limit-set	insert into t select a from u	5	-	1	insert into t select a from u limit 5
+limit-min	insert into t select a from u	5	-	1	insert into t select a from u limit 5
+select-allow	insert into t select a from u	a	-	1	insert into t select a from u
+select-deny	insert into t select a from u	b	-	1	insert into t select a from u
+where-allow	insert into t select a from u	p = 1	-	1	insert into t select a from u where (p = 1)
+where-deny	insert into t select a from u	q = 2	-	1	insert into t select a from u where not (q = 2)
+limit-set	insert into t values (1, 2)	0	-	0	insert into t values (1, 2) limit 0
+limit-set	insert into t values (1, 2)	1	-	0	insert into t values (1, 2) limit 1
+limit-set	insert into t values (1, 2)	5	-	0	insert into t values (1, 2) limit 5
+limit-set	insert into t values (1, 2)	100	-	0	insert into t values (1, 2) limit 100
+limit-set	insert into t values (1, 2)	1000	-	0	insert into t values (1, 2) limit 1000
+limit-offset	insert into t values (1, 2)	5	0	0	insert into t values (1, 2) limit 0, 5
+limit-offset	insert into t values (1, 2)	10	3	0	insert into t values (1, 2) limit 3, 10
+limit-offset	insert into t values (1, 2)	0	7	0	insert into t values (1, 2) limit 7, 0
+limit-min	insert into t values (1, 2)	1	-	0	insert into t values (1, 2) limit 1
+limit-min	insert into t values (1, 2)	5	-	0	insert into t values (1, 2) limit 5
+limit-min	insert into t values (1, 2)	10	-	0	insert into t values (1, 2) limit 10
+limit-min	insert into t values (1, 2)	1000	-	0	insert into t values (1, 2) limit 1000
+select-allow	insert into t values (1, 2)	a	-	0	!the statement has no select list
+select-allow	insert into t values (1, 2)	z	-	0	!the statement has no select list
+select-allow	insert into t values (1, 2)	ab	-	0	!the statement has no select list
+select-allow	insert into t values (1, 2)	t.a	-	0	!the statement has no select list
+select-allow	insert into t values (1, 2)	s	-	0	!the statement has no select list
+select-deny	insert into t values (1, 2)	a	-	0	!the statement has no select list
+select-deny	insert into t values (1, 2)	z	-	0	!the statement has no select list
+select-deny	insert into t values (1, 2)	ab	-	0	!the statement has no select list
+select-deny	insert into t values (1, 2)	b	-	0	!the statement has no select list
+where-allow	insert into t values (1, 2)	p = 1	-	0	!the statement has no query or DML target for WHERE
+where-allow	insert into t values (1, 2)	p = 1q = 2	-	0	!the statement has no query or DML target for WHERE
+where-deny	insert into t values (1, 2)	p = 1	-	0	!the statement has no query or DML target for WHERE
+where-deny	insert into t values (1, 2)	p = 1q = 2	-	0	!the statement has no query or DML target for WHERE
+limit-set	insert into t values (1, 2)	0	-	1	insert into t values (1, 2) limit 0
+limit-set	insert into t values (1, 2)	5	-	1	insert into t values (1, 2) limit 5
+limit-min	insert into t values (1, 2)	5	-	1	insert into t values (1, 2) limit 5
+select-allow	insert into t values (1, 2)	a	-	1	!the statement has no select list
+select-deny	insert into t values (1, 2)	b	-	1	!the statement has no select list
+where-allow	insert into t values (1, 2)	p = 1	-	1	!the statement has no query or DML target for WHERE
+where-deny	insert into t values (1, 2)	q = 2	-	1	!the statement has no query or DML target for WHERE
+limit-set	insert overwrite table t select a from u	0	-	0	insert overwrite table t select a from u limit 0
+limit-set	insert overwrite table t select a from u	1	-	0	insert overwrite table t select a from u limit 1
+limit-set	insert overwrite table t select a from u	5	-	0	insert overwrite table t select a from u limit 5
+limit-set	insert overwrite table t select a from u	100	-	0	insert overwrite table t select a from u limit 100
+limit-set	insert overwrite table t select a from u	1000	-	0	insert overwrite table t select a from u limit 1000
+limit-offset	insert overwrite table t select a from u	5	0	0	insert overwrite table t select a from u limit 0, 5
+limit-offset	insert overwrite table t select a from u	10	3	0	insert overwrite table t select a from u limit 3, 10
+limit-offset	insert overwrite table t select a from u	0	7	0	insert overwrite table t select a from u limit 7, 0
+limit-min	insert overwrite table t select a from u	1	-	0	insert overwrite table t select a from u limit 1
+limit-min	insert overwrite table t select a from u	5	-	0	insert overwrite table t select a from u limit 5
+limit-min	insert overwrite table t select a from u	10	-	0	insert overwrite table t select a from u limit 10
+limit-min	insert overwrite table t select a from u	1000	-	0	insert overwrite table t select a from u limit 1000
+select-allow	insert overwrite table t select a from u	a	-	0	insert overwrite table t select a from u
+select-allow	insert overwrite table t select a from u	z	-	0	!all select items would be removed
+select-allow	insert overwrite table t select a from u	ab	-	0	insert overwrite table t select a from u
+select-allow	insert overwrite table t select a from u	t.a	-	0	insert overwrite table t select a from u
+select-allow	insert overwrite table t select a from u	s	-	0	!all select items would be removed
+select-deny	insert overwrite table t select a from u	a	-	0	!all select items would be removed
+select-deny	insert overwrite table t select a from u	z	-	0	insert overwrite table t select a from u
+select-deny	insert overwrite table t select a from u	ab	-	0	!all select items would be removed
+select-deny	insert overwrite table t select a from u	b	-	0	insert overwrite table t select a from u
+where-allow	insert overwrite table t select a from u	p = 1	-	0	insert overwrite table t select a from u where (p = 1)
+where-allow	insert overwrite table t select a from u	p = 1q = 2	-	0	insert overwrite table t select a from u where (p = 1) or (q = 2)
+where-deny	insert overwrite table t select a from u	p = 1	-	0	insert overwrite table t select a from u where not (p = 1)
+where-deny	insert overwrite table t select a from u	p = 1q = 2	-	0	insert overwrite table t select a from u where not (p = 1) and not (q = 2)
+limit-set	insert overwrite table t select a from u	0	-	1	insert overwrite table t select a from u limit 0
+limit-set	insert overwrite table t select a from u	5	-	1	insert overwrite table t select a from u limit 5
+limit-min	insert overwrite table t select a from u	5	-	1	insert overwrite table t select a from u limit 5
+select-allow	insert overwrite table t select a from u	a	-	1	insert overwrite table t select a from u
+select-deny	insert overwrite table t select a from u	b	-	1	insert overwrite table t select a from u
+where-allow	insert overwrite table t select a from u	p = 1	-	1	insert overwrite table t select a from u where (p = 1)
+where-deny	insert overwrite table t select a from u	q = 2	-	1	insert overwrite table t select a from u where not (q = 2)
+limit-set	update t set k = 1 where v = 2	0	-	0	update t set k = 1 where v = 2 limit 0
+limit-set	update t set k = 1 where v = 2	1	-	0	update t set k = 1 where v = 2 limit 1
+limit-set	update t set k = 1 where v = 2	5	-	0	update t set k = 1 where v = 2 limit 5
+limit-set	update t set k = 1 where v = 2	100	-	0	update t set k = 1 where v = 2 limit 100
+limit-set	update t set k = 1 where v = 2	1000	-	0	update t set k = 1 where v = 2 limit 1000
+limit-offset	update t set k = 1 where v = 2	5	0	0	update t set k = 1 where v = 2 limit 0, 5
+limit-offset	update t set k = 1 where v = 2	10	3	0	update t set k = 1 where v = 2 limit 3, 10
+limit-offset	update t set k = 1 where v = 2	0	7	0	update t set k = 1 where v = 2 limit 7, 0
+limit-min	update t set k = 1 where v = 2	1	-	0	update t set k = 1 where v = 2 limit 1
+limit-min	update t set k = 1 where v = 2	5	-	0	update t set k = 1 where v = 2 limit 5
+limit-min	update t set k = 1 where v = 2	10	-	0	update t set k = 1 where v = 2 limit 10
+limit-min	update t set k = 1 where v = 2	1000	-	0	update t set k = 1 where v = 2 limit 1000
+select-allow	update t set k = 1 where v = 2	a	-	0	!the statement has no select list
+select-allow	update t set k = 1 where v = 2	z	-	0	!the statement has no select list
+select-allow	update t set k = 1 where v = 2	ab	-	0	!the statement has no select list
+select-allow	update t set k = 1 where v = 2	t.a	-	0	!the statement has no select list
+select-allow	update t set k = 1 where v = 2	s	-	0	!the statement has no select list
+select-deny	update t set k = 1 where v = 2	a	-	0	!the statement has no select list
+select-deny	update t set k = 1 where v = 2	z	-	0	!the statement has no select list
+select-deny	update t set k = 1 where v = 2	ab	-	0	!the statement has no select list
+select-deny	update t set k = 1 where v = 2	b	-	0	!the statement has no select list
+where-allow	update t set k = 1 where v = 2	p = 1	-	0	update t set k = 1 where (v = 2) and ((p = 1))
+where-allow	update t set k = 1 where v = 2	p = 1q = 2	-	0	update t set k = 1 where (v = 2) and ((p = 1) or (q = 2))
+where-deny	update t set k = 1 where v = 2	p = 1	-	0	update t set k = 1 where (v = 2) and (not (p = 1))
+where-deny	update t set k = 1 where v = 2	p = 1q = 2	-	0	update t set k = 1 where (v = 2) and (not (p = 1) and not (q = 2))
+limit-set	update t set k = 1 where v = 2	0	-	1	update t set k = 1 where v = 2 limit 0
+limit-set	update t set k = 1 where v = 2	5	-	1	update t set k = 1 where v = 2 limit 5
+limit-min	update t set k = 1 where v = 2	5	-	1	update t set k = 1 where v = 2 limit 5
+select-allow	update t set k = 1 where v = 2	a	-	1	!the statement has no select list
+select-deny	update t set k = 1 where v = 2	b	-	1	!the statement has no select list
+where-allow	update t set k = 1 where v = 2	p = 1	-	1	update t set k = 1 where (v = 2) and ((p = 1))
+where-deny	update t set k = 1 where v = 2	q = 2	-	1	update t set k = 1 where (v = 2) and (not (q = 2))
+limit-set	update t set k = 1 limit 3	0	-	0	update t set k = 1 limit 0
+limit-set	update t set k = 1 limit 3	1	-	0	update t set k = 1 limit 1
+limit-set	update t set k = 1 limit 3	5	-	0	update t set k = 1 limit 5
+limit-set	update t set k = 1 limit 3	100	-	0	update t set k = 1 limit 100
+limit-set	update t set k = 1 limit 3	1000	-	0	update t set k = 1 limit 1000
+limit-offset	update t set k = 1 limit 3	5	0	0	update t set k = 1 limit 0, 5
+limit-offset	update t set k = 1 limit 3	10	3	0	update t set k = 1 limit 3, 10
+limit-offset	update t set k = 1 limit 3	0	7	0	update t set k = 1 limit 7, 0
+limit-min	update t set k = 1 limit 3	1	-	0	update t set k = 1 limit 1
+limit-min	update t set k = 1 limit 3	5	-	0	update t set k = 1 limit 3
+limit-min	update t set k = 1 limit 3	10	-	0	update t set k = 1 limit 3
+limit-min	update t set k = 1 limit 3	1000	-	0	update t set k = 1 limit 3
+select-allow	update t set k = 1 limit 3	a	-	0	!the statement has no select list
+select-allow	update t set k = 1 limit 3	z	-	0	!the statement has no select list
+select-allow	update t set k = 1 limit 3	ab	-	0	!the statement has no select list
+select-allow	update t set k = 1 limit 3	t.a	-	0	!the statement has no select list
+select-allow	update t set k = 1 limit 3	s	-	0	!the statement has no select list
+select-deny	update t set k = 1 limit 3	a	-	0	!the statement has no select list
+select-deny	update t set k = 1 limit 3	z	-	0	!the statement has no select list
+select-deny	update t set k = 1 limit 3	ab	-	0	!the statement has no select list
+select-deny	update t set k = 1 limit 3	b	-	0	!the statement has no select list
+where-allow	update t set k = 1 limit 3	p = 1	-	0	update t set k = 1 where (p = 1) limit 3
+where-allow	update t set k = 1 limit 3	p = 1q = 2	-	0	update t set k = 1 where (p = 1) or (q = 2) limit 3
+where-deny	update t set k = 1 limit 3	p = 1	-	0	update t set k = 1 where not (p = 1) limit 3
+where-deny	update t set k = 1 limit 3	p = 1q = 2	-	0	update t set k = 1 where not (p = 1) and not (q = 2) limit 3
+limit-set	update t set k = 1 limit 3	0	-	1	update t set k = 1 limit 0
+limit-set	update t set k = 1 limit 3	5	-	1	update t set k = 1 limit 5
+limit-min	update t set k = 1 limit 3	5	-	1	update t set k = 1 limit 3
+select-allow	update t set k = 1 limit 3	a	-	1	!the statement has no select list
+select-deny	update t set k = 1 limit 3	b	-	1	!the statement has no select list
+where-allow	update t set k = 1 limit 3	p = 1	-	1	update t set k = 1 where (p = 1) limit 3
+where-deny	update t set k = 1 limit 3	q = 2	-	1	update t set k = 1 where not (q = 2) limit 3
+limit-set	delete from t where k = 1	0	-	0	delete from t where k = 1 limit 0
+limit-set	delete from t where k = 1	1	-	0	delete from t where k = 1 limit 1
+limit-set	delete from t where k = 1	5	-	0	delete from t where k = 1 limit 5
+limit-set	delete from t where k = 1	100	-	0	delete from t where k = 1 limit 100
+limit-set	delete from t where k = 1	1000	-	0	delete from t where k = 1 limit 1000
+limit-offset	delete from t where k = 1	5	0	0	delete from t where k = 1 limit 0, 5
+limit-offset	delete from t where k = 1	10	3	0	delete from t where k = 1 limit 3, 10
+limit-offset	delete from t where k = 1	0	7	0	delete from t where k = 1 limit 7, 0
+limit-min	delete from t where k = 1	1	-	0	delete from t where k = 1 limit 1
+limit-min	delete from t where k = 1	5	-	0	delete from t where k = 1 limit 5
+limit-min	delete from t where k = 1	10	-	0	delete from t where k = 1 limit 10
+limit-min	delete from t where k = 1	1000	-	0	delete from t where k = 1 limit 1000
+select-allow	delete from t where k = 1	a	-	0	!the statement has no select list
+select-allow	delete from t where k = 1	z	-	0	!the statement has no select list
+select-allow	delete from t where k = 1	ab	-	0	!the statement has no select list
+select-allow	delete from t where k = 1	t.a	-	0	!the statement has no select list
+select-allow	delete from t where k = 1	s	-	0	!the statement has no select list
+select-deny	delete from t where k = 1	a	-	0	!the statement has no select list
+select-deny	delete from t where k = 1	z	-	0	!the statement has no select list
+select-deny	delete from t where k = 1	ab	-	0	!the statement has no select list
+select-deny	delete from t where k = 1	b	-	0	!the statement has no select list
+where-allow	delete from t where k = 1	p = 1	-	0	delete from t where (k = 1) and ((p = 1))
+where-allow	delete from t where k = 1	p = 1q = 2	-	0	delete from t where (k = 1) and ((p = 1) or (q = 2))
+where-deny	delete from t where k = 1	p = 1	-	0	delete from t where (k = 1) and (not (p = 1))
+where-deny	delete from t where k = 1	p = 1q = 2	-	0	delete from t where (k = 1) and (not (p = 1) and not (q = 2))
+limit-set	delete from t where k = 1	0	-	1	delete from t where k = 1 limit 0
+limit-set	delete from t where k = 1	5	-	1	delete from t where k = 1 limit 5
+limit-min	delete from t where k = 1	5	-	1	delete from t where k = 1 limit 5
+select-allow	delete from t where k = 1	a	-	1	!the statement has no select list
+select-deny	delete from t where k = 1	b	-	1	!the statement has no select list
+where-allow	delete from t where k = 1	p = 1	-	1	delete from t where (k = 1) and ((p = 1))
+where-deny	delete from t where k = 1	q = 2	-	1	delete from t where (k = 1) and (not (q = 2))
+limit-set	delete from t order by c1 limit 10	0	-	0	delete from t order by c1 limit 0
+limit-set	delete from t order by c1 limit 10	1	-	0	delete from t order by c1 limit 1
+limit-set	delete from t order by c1 limit 10	5	-	0	delete from t order by c1 limit 5
+limit-set	delete from t order by c1 limit 10	100	-	0	delete from t order by c1 limit 100
+limit-set	delete from t order by c1 limit 10	1000	-	0	delete from t order by c1 limit 1000
+limit-offset	delete from t order by c1 limit 10	5	0	0	delete from t order by c1 limit 0, 5
+limit-offset	delete from t order by c1 limit 10	10	3	0	delete from t order by c1 limit 3, 10
+limit-offset	delete from t order by c1 limit 10	0	7	0	delete from t order by c1 limit 7, 0
+limit-min	delete from t order by c1 limit 10	1	-	0	delete from t order by c1 limit 1
+limit-min	delete from t order by c1 limit 10	5	-	0	delete from t order by c1 limit 5
+limit-min	delete from t order by c1 limit 10	10	-	0	delete from t order by c1 limit 10
+limit-min	delete from t order by c1 limit 10	1000	-	0	delete from t order by c1 limit 10
+select-allow	delete from t order by c1 limit 10	a	-	0	!the statement has no select list
+select-allow	delete from t order by c1 limit 10	z	-	0	!the statement has no select list
+select-allow	delete from t order by c1 limit 10	ab	-	0	!the statement has no select list
+select-allow	delete from t order by c1 limit 10	t.a	-	0	!the statement has no select list
+select-allow	delete from t order by c1 limit 10	s	-	0	!the statement has no select list
+select-deny	delete from t order by c1 limit 10	a	-	0	!the statement has no select list
+select-deny	delete from t order by c1 limit 10	z	-	0	!the statement has no select list
+select-deny	delete from t order by c1 limit 10	ab	-	0	!the statement has no select list
+select-deny	delete from t order by c1 limit 10	b	-	0	!the statement has no select list
+where-allow	delete from t order by c1 limit 10	p = 1	-	0	delete from t where (p = 1) order by c1 limit 10
+where-allow	delete from t order by c1 limit 10	p = 1q = 2	-	0	delete from t where (p = 1) or (q = 2) order by c1 limit 10
+where-deny	delete from t order by c1 limit 10	p = 1	-	0	delete from t where not (p = 1) order by c1 limit 10
+where-deny	delete from t order by c1 limit 10	p = 1q = 2	-	0	delete from t where not (p = 1) and not (q = 2) order by c1 limit 10
+limit-set	delete from t order by c1 limit 10	0	-	1	delete from t order by c1 limit 0
+limit-set	delete from t order by c1 limit 10	5	-	1	delete from t order by c1 limit 5
+limit-min	delete from t order by c1 limit 10	5	-	1	delete from t order by c1 limit 5
+select-allow	delete from t order by c1 limit 10	a	-	1	!the statement has no select list
+select-deny	delete from t order by c1 limit 10	b	-	1	!the statement has no select list
+where-allow	delete from t order by c1 limit 10	p = 1	-	1	delete from t where (p = 1) order by c1 limit 10
+where-deny	delete from t order by c1 limit 10	q = 2	-	1	delete from t where not (q = 2) order by c1 limit 10
+limit-set	create table x as select a from t	0	-	0	create table x as select a from t limit 0
+limit-set	create table x as select a from t	1	-	0	create table x as select a from t limit 1
+limit-set	create table x as select a from t	5	-	0	create table x as select a from t limit 5
+limit-set	create table x as select a from t	100	-	0	create table x as select a from t limit 100
+limit-set	create table x as select a from t	1000	-	0	create table x as select a from t limit 1000
+limit-offset	create table x as select a from t	5	0	0	create table x as select a from t limit 0, 5
+limit-offset	create table x as select a from t	10	3	0	create table x as select a from t limit 3, 10
+limit-offset	create table x as select a from t	0	7	0	create table x as select a from t limit 7, 0
+limit-min	create table x as select a from t	1	-	0	create table x as select a from t limit 1
+limit-min	create table x as select a from t	5	-	0	create table x as select a from t limit 5
+limit-min	create table x as select a from t	10	-	0	create table x as select a from t limit 10
+limit-min	create table x as select a from t	1000	-	0	create table x as select a from t limit 1000
+select-allow	create table x as select a from t	a	-	0	create table x as select a from t
+select-allow	create table x as select a from t	z	-	0	!all select items would be removed
+select-allow	create table x as select a from t	ab	-	0	create table x as select a from t
+select-allow	create table x as select a from t	t.a	-	0	create table x as select a from t
+select-allow	create table x as select a from t	s	-	0	!all select items would be removed
+select-deny	create table x as select a from t	a	-	0	!all select items would be removed
+select-deny	create table x as select a from t	z	-	0	create table x as select a from t
+select-deny	create table x as select a from t	ab	-	0	!all select items would be removed
+select-deny	create table x as select a from t	b	-	0	create table x as select a from t
+where-allow	create table x as select a from t	p = 1	-	0	create table x as select a from t where (p = 1)
+where-allow	create table x as select a from t	p = 1q = 2	-	0	create table x as select a from t where (p = 1) or (q = 2)
+where-deny	create table x as select a from t	p = 1	-	0	create table x as select a from t where not (p = 1)
+where-deny	create table x as select a from t	p = 1q = 2	-	0	create table x as select a from t where not (p = 1) and not (q = 2)
+limit-set	create table x as select a from t	0	-	1	create table x as select a from t limit 0
+limit-set	create table x as select a from t	5	-	1	create table x as select a from t limit 5
+limit-min	create table x as select a from t	5	-	1	create table x as select a from t limit 5
+select-allow	create table x as select a from t	a	-	1	create table x as select a from t
+select-deny	create table x as select a from t	b	-	1	create table x as select a from t
+where-allow	create table x as select a from t	p = 1	-	1	create table x as select a from t where (p = 1)
+where-deny	create table x as select a from t	q = 2	-	1	create table x as select a from t where not (q = 2)
+limit-set	select * from t into outfile 'f.csv' format as csv	0	-	0	select * from t limit 0 into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	1	-	0	select * from t limit 1 into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	5	-	0	select * from t limit 5 into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	100	-	0	select * from t limit 100 into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	1000	-	0	select * from t limit 1000 into outfile 'f.csv' format as csv
+limit-offset	select * from t into outfile 'f.csv' format as csv	5	0	0	select * from t limit 0, 5 into outfile 'f.csv' format as csv
+limit-offset	select * from t into outfile 'f.csv' format as csv	10	3	0	select * from t limit 3, 10 into outfile 'f.csv' format as csv
+limit-offset	select * from t into outfile 'f.csv' format as csv	0	7	0	select * from t limit 7, 0 into outfile 'f.csv' format as csv
+limit-min	select * from t into outfile 'f.csv' format as csv	1	-	0	select * from t limit 1 into outfile 'f.csv' format as csv
+limit-min	select * from t into outfile 'f.csv' format as csv	5	-	0	select * from t limit 5 into outfile 'f.csv' format as csv
+limit-min	select * from t into outfile 'f.csv' format as csv	10	-	0	select * from t limit 10 into outfile 'f.csv' format as csv
+limit-min	select * from t into outfile 'f.csv' format as csv	1000	-	0	select * from t limit 1000 into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	a	-	0	select a from t into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	z	-	0	select z from t into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	ab	-	0	select a, b from t into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	t.a	-	0	select t.a from t into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	s	-	0	select s from t into outfile 'f.csv' format as csv
+select-deny	select * from t into outfile 'f.csv' format as csv	a	-	0	select * except (a) from t into outfile 'f.csv' format as csv
+select-deny	select * from t into outfile 'f.csv' format as csv	z	-	0	select * except (z) from t into outfile 'f.csv' format as csv
+select-deny	select * from t into outfile 'f.csv' format as csv	ab	-	0	select * except (a, b) from t into outfile 'f.csv' format as csv
+select-deny	select * from t into outfile 'f.csv' format as csv	b	-	0	select * except (b) from t into outfile 'f.csv' format as csv
+where-allow	select * from t into outfile 'f.csv' format as csv	p = 1	-	0	select * from t where (p = 1) into outfile 'f.csv' format as csv
+where-allow	select * from t into outfile 'f.csv' format as csv	p = 1q = 2	-	0	select * from t where (p = 1) or (q = 2) into outfile 'f.csv' format as csv
+where-deny	select * from t into outfile 'f.csv' format as csv	p = 1	-	0	select * from t where not (p = 1) into outfile 'f.csv' format as csv
+where-deny	select * from t into outfile 'f.csv' format as csv	p = 1q = 2	-	0	select * from t where not (p = 1) and not (q = 2) into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	0	-	1	select * from t limit 0 into outfile 'f.csv' format as csv
+limit-set	select * from t into outfile 'f.csv' format as csv	5	-	1	select * from t limit 5 into outfile 'f.csv' format as csv
+limit-min	select * from t into outfile 'f.csv' format as csv	5	-	1	select * from t limit 5 into outfile 'f.csv' format as csv
+select-allow	select * from t into outfile 'f.csv' format as csv	a	-	1	select a from t into outfile 'f.csv' format as csv
+select-deny	select * from t into outfile 'f.csv' format as csv	b	-	1	select * except (b) from t into outfile 'f.csv' format as csv
+where-allow	select * from t into outfile 'f.csv' format as csv	p = 1	-	1	select * from t where (p = 1) into outfile 'f.csv' format as csv
+where-deny	select * from t into outfile 'f.csv' format as csv	q = 2	-	1	select * from t where not (q = 2) into outfile 'f.csv' format as csv
+limit-set	select * from t where k = 1 into outfile 'f.csv'	0	-	0	select * from t where k = 1 limit 0 into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	1	-	0	select * from t where k = 1 limit 1 into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	5	-	0	select * from t where k = 1 limit 5 into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	100	-	0	select * from t where k = 1 limit 100 into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	1000	-	0	select * from t where k = 1 limit 1000 into outfile 'f.csv'
+limit-offset	select * from t where k = 1 into outfile 'f.csv'	5	0	0	select * from t where k = 1 limit 0, 5 into outfile 'f.csv'
+limit-offset	select * from t where k = 1 into outfile 'f.csv'	10	3	0	select * from t where k = 1 limit 3, 10 into outfile 'f.csv'
+limit-offset	select * from t where k = 1 into outfile 'f.csv'	0	7	0	select * from t where k = 1 limit 7, 0 into outfile 'f.csv'
+limit-min	select * from t where k = 1 into outfile 'f.csv'	1	-	0	select * from t where k = 1 limit 1 into outfile 'f.csv'
+limit-min	select * from t where k = 1 into outfile 'f.csv'	5	-	0	select * from t where k = 1 limit 5 into outfile 'f.csv'
+limit-min	select * from t where k = 1 into outfile 'f.csv'	10	-	0	select * from t where k = 1 limit 10 into outfile 'f.csv'
+limit-min	select * from t where k = 1 into outfile 'f.csv'	1000	-	0	select * from t where k = 1 limit 1000 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	a	-	0	select a from t where k = 1 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	z	-	0	select z from t where k = 1 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	ab	-	0	select a, b from t where k = 1 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	t.a	-	0	select t.a from t where k = 1 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	s	-	0	select s from t where k = 1 into outfile 'f.csv'
+select-deny	select * from t where k = 1 into outfile 'f.csv'	a	-	0	select * except (a) from t where k = 1 into outfile 'f.csv'
+select-deny	select * from t where k = 1 into outfile 'f.csv'	z	-	0	select * except (z) from t where k = 1 into outfile 'f.csv'
+select-deny	select * from t where k = 1 into outfile 'f.csv'	ab	-	0	select * except (a, b) from t where k = 1 into outfile 'f.csv'
+select-deny	select * from t where k = 1 into outfile 'f.csv'	b	-	0	select * except (b) from t where k = 1 into outfile 'f.csv'
+where-allow	select * from t where k = 1 into outfile 'f.csv'	p = 1	-	0	select * from t where (k = 1) and ((p = 1)) into outfile 'f.csv'
+where-allow	select * from t where k = 1 into outfile 'f.csv'	p = 1q = 2	-	0	select * from t where (k = 1) and ((p = 1) or (q = 2)) into outfile 'f.csv'
+where-deny	select * from t where k = 1 into outfile 'f.csv'	p = 1	-	0	select * from t where (k = 1) and (not (p = 1)) into outfile 'f.csv'
+where-deny	select * from t where k = 1 into outfile 'f.csv'	p = 1q = 2	-	0	select * from t where (k = 1) and (not (p = 1) and not (q = 2)) into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	0	-	1	select * from t where k = 1 limit 0 into outfile 'f.csv'
+limit-set	select * from t where k = 1 into outfile 'f.csv'	5	-	1	select * from t where k = 1 limit 5 into outfile 'f.csv'
+limit-min	select * from t where k = 1 into outfile 'f.csv'	5	-	1	select * from t where k = 1 limit 5 into outfile 'f.csv'
+select-allow	select * from t where k = 1 into outfile 'f.csv'	a	-	1	select a from t where k = 1 into outfile 'f.csv'
+select-deny	select * from t where k = 1 into outfile 'f.csv'	b	-	1	select * except (b) from t where k = 1 into outfile 'f.csv'
+where-allow	select * from t where k = 1 into outfile 'f.csv'	p = 1	-	1	select * from t where (k = 1) and ((p = 1)) into outfile 'f.csv'
+where-deny	select * from t where k = 1 into outfile 'f.csv'	q = 2	-	1	select * from t where (k = 1) and (not (q = 2)) into outfile 'f.csv'
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	0	-	0	select * from t order by a limit 0 into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	1	-	0	select * from t order by a limit 1 into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	5	-	0	select * from t order by a limit 5 into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	100	-	0	select * from t order by a limit 100 into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	1000	-	0	select * from t order by a limit 1000 into outfile 'f.csv' format as csv
+limit-offset	select * from t order by a into outfile 'f.csv' format as csv	5	0	0	select * from t order by a limit 0, 5 into outfile 'f.csv' format as csv
+limit-offset	select * from t order by a into outfile 'f.csv' format as csv	10	3	0	select * from t order by a limit 3, 10 into outfile 'f.csv' format as csv
+limit-offset	select * from t order by a into outfile 'f.csv' format as csv	0	7	0	select * from t order by a limit 7, 0 into outfile 'f.csv' format as csv
+limit-min	select * from t order by a into outfile 'f.csv' format as csv	1	-	0	select * from t order by a limit 1 into outfile 'f.csv' format as csv
+limit-min	select * from t order by a into outfile 'f.csv' format as csv	5	-	0	select * from t order by a limit 5 into outfile 'f.csv' format as csv
+limit-min	select * from t order by a into outfile 'f.csv' format as csv	10	-	0	select * from t order by a limit 10 into outfile 'f.csv' format as csv
+limit-min	select * from t order by a into outfile 'f.csv' format as csv	1000	-	0	select * from t order by a limit 1000 into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	a	-	0	select a from t order by a into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	z	-	0	select z from t order by a into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	ab	-	0	select a, b from t order by a into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	t.a	-	0	select t.a from t order by a into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	s	-	0	select s from t order by a into outfile 'f.csv' format as csv
+select-deny	select * from t order by a into outfile 'f.csv' format as csv	a	-	0	select * except (a) from t order by a into outfile 'f.csv' format as csv
+select-deny	select * from t order by a into outfile 'f.csv' format as csv	z	-	0	select * except (z) from t order by a into outfile 'f.csv' format as csv
+select-deny	select * from t order by a into outfile 'f.csv' format as csv	ab	-	0	select * except (a, b) from t order by a into outfile 'f.csv' format as csv
+select-deny	select * from t order by a into outfile 'f.csv' format as csv	b	-	0	select * except (b) from t order by a into outfile 'f.csv' format as csv
+where-allow	select * from t order by a into outfile 'f.csv' format as csv	p = 1	-	0	select * from t where (p = 1) order by a into outfile 'f.csv' format as csv
+where-allow	select * from t order by a into outfile 'f.csv' format as csv	p = 1q = 2	-	0	select * from t where (p = 1) or (q = 2) order by a into outfile 'f.csv' format as csv
+where-deny	select * from t order by a into outfile 'f.csv' format as csv	p = 1	-	0	select * from t where not (p = 1) order by a into outfile 'f.csv' format as csv
+where-deny	select * from t order by a into outfile 'f.csv' format as csv	p = 1q = 2	-	0	select * from t where not (p = 1) and not (q = 2) order by a into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	0	-	1	select * from t order by a limit 0 into outfile 'f.csv' format as csv
+limit-set	select * from t order by a into outfile 'f.csv' format as csv	5	-	1	select * from t order by a limit 5 into outfile 'f.csv' format as csv
+limit-min	select * from t order by a into outfile 'f.csv' format as csv	5	-	1	select * from t order by a limit 5 into outfile 'f.csv' format as csv
+select-allow	select * from t order by a into outfile 'f.csv' format as csv	a	-	1	select a from t order by a into outfile 'f.csv' format as csv
+select-deny	select * from t order by a into outfile 'f.csv' format as csv	b	-	1	select * except (b) from t order by a into outfile 'f.csv' format as csv
+where-allow	select * from t order by a into outfile 'f.csv' format as csv	p = 1	-	1	select * from t where (p = 1) order by a into outfile 'f.csv' format as csv
+where-deny	select * from t order by a into outfile 'f.csv' format as csv	q = 2	-	1	select * from t where not (q = 2) order by a into outfile 'f.csv' format as csv
+limit-set	show tables	0	-	0	!this statement does not support LIMIT
+limit-set	show tables	1	-	0	!this statement does not support LIMIT
+limit-set	show tables	5	-	0	!this statement does not support LIMIT
+limit-set	show tables	100	-	0	!this statement does not support LIMIT
+limit-set	show tables	1000	-	0	!this statement does not support LIMIT
+limit-offset	show tables	5	0	0	!this statement does not support LIMIT
+limit-offset	show tables	10	3	0	!this statement does not support LIMIT
+limit-offset	show tables	0	7	0	!this statement does not support LIMIT
+limit-min	show tables	1	-	0	!this statement does not support LIMIT
+limit-min	show tables	5	-	0	!this statement does not support LIMIT
+limit-min	show tables	10	-	0	!this statement does not support LIMIT
+limit-min	show tables	1000	-	0	!this statement does not support LIMIT
+select-allow	show tables	a	-	0	!the statement has no select list
+select-allow	show tables	z	-	0	!the statement has no select list
+select-allow	show tables	ab	-	0	!the statement has no select list
+select-allow	show tables	t.a	-	0	!the statement has no select list
+select-allow	show tables	s	-	0	!the statement has no select list
+select-deny	show tables	a	-	0	!the statement has no select list
+select-deny	show tables	z	-	0	!the statement has no select list
+select-deny	show tables	ab	-	0	!the statement has no select list
+select-deny	show tables	b	-	0	!the statement has no select list
+where-allow	show tables	p = 1	-	0	!the statement has no query or DML target for WHERE
+where-allow	show tables	p = 1q = 2	-	0	!the statement has no query or DML target for WHERE
+where-deny	show tables	p = 1	-	0	!the statement has no query or DML target for WHERE
+where-deny	show tables	p = 1q = 2	-	0	!the statement has no query or DML target for WHERE
+limit-set	show tables	0	-	1	!this statement does not support LIMIT
+limit-set	show tables	5	-	1	!this statement does not support LIMIT
+limit-min	show tables	5	-	1	!this statement does not support LIMIT
+select-allow	show tables	a	-	1	!the statement has no select list
+select-deny	show tables	b	-	1	!the statement has no select list
+where-allow	show tables	p = 1	-	1	!the statement has no query or DML target for WHERE
+where-deny	show tables	q = 2	-	1	!the statement has no query or DML target for WHERE
+limit-set	explain select a from t	0	-	0	explain select a from t limit 0
+limit-set	explain select a from t	1	-	0	explain select a from t limit 1
+limit-set	explain select a from t	5	-	0	explain select a from t limit 5
+limit-set	explain select a from t	100	-	0	explain select a from t limit 100
+limit-set	explain select a from t	1000	-	0	explain select a from t limit 1000
+limit-offset	explain select a from t	5	0	0	explain select a from t limit 0, 5
+limit-offset	explain select a from t	10	3	0	explain select a from t limit 3, 10
+limit-offset	explain select a from t	0	7	0	explain select a from t limit 7, 0
+limit-min	explain select a from t	1	-	0	explain select a from t limit 1
+limit-min	explain select a from t	5	-	0	explain select a from t limit 5
+limit-min	explain select a from t	10	-	0	explain select a from t limit 10
+limit-min	explain select a from t	1000	-	0	explain select a from t limit 1000
+select-allow	explain select a from t	a	-	0	explain select a from t
+select-allow	explain select a from t	z	-	0	!all select items would be removed
+select-allow	explain select a from t	ab	-	0	explain select a from t
+select-allow	explain select a from t	t.a	-	0	explain select a from t
+select-allow	explain select a from t	s	-	0	!all select items would be removed
+select-deny	explain select a from t	a	-	0	!all select items would be removed
+select-deny	explain select a from t	z	-	0	explain select a from t
+select-deny	explain select a from t	ab	-	0	!all select items would be removed
+select-deny	explain select a from t	b	-	0	explain select a from t
+where-allow	explain select a from t	p = 1	-	0	explain select a from t where (p = 1)
+where-allow	explain select a from t	p = 1q = 2	-	0	explain select a from t where (p = 1) or (q = 2)
+where-deny	explain select a from t	p = 1	-	0	explain select a from t where not (p = 1)
+where-deny	explain select a from t	p = 1q = 2	-	0	explain select a from t where not (p = 1) and not (q = 2)
+limit-set	explain select a from t	0	-	1	explain select a from t limit 0
+limit-set	explain select a from t	5	-	1	explain select a from t limit 5
+limit-min	explain select a from t	5	-	1	explain select a from t limit 5
+select-allow	explain select a from t	a	-	1	explain select a from t
+select-deny	explain select a from t	b	-	1	explain select a from t
+where-allow	explain select a from t	p = 1	-	1	explain select a from t where (p = 1)
+where-deny	explain select a from t	q = 2	-	1	explain select a from t where not (q = 2)
+limit-set	select a from t;	0	-	0	select a from t limit 0;
+limit-set	select a from t;	1	-	0	select a from t limit 1;
+limit-set	select a from t;	5	-	0	select a from t limit 5;
+limit-set	select a from t;	100	-	0	select a from t limit 100;
+limit-set	select a from t;	1000	-	0	select a from t limit 1000;
+limit-offset	select a from t;	5	0	0	select a from t limit 0, 5;
+limit-offset	select a from t;	10	3	0	select a from t limit 3, 10;
+limit-offset	select a from t;	0	7	0	select a from t limit 7, 0;
+limit-min	select a from t;	1	-	0	select a from t limit 1;
+limit-min	select a from t;	5	-	0	select a from t limit 5;
+limit-min	select a from t;	10	-	0	select a from t limit 10;
+limit-min	select a from t;	1000	-	0	select a from t limit 1000;
+select-allow	select a from t;	a	-	0	select a from t;
+select-allow	select a from t;	z	-	0	!all select items would be removed
+select-allow	select a from t;	ab	-	0	select a from t;
+select-allow	select a from t;	t.a	-	0	select a from t;
+select-allow	select a from t;	s	-	0	!all select items would be removed
+select-deny	select a from t;	a	-	0	!all select items would be removed
+select-deny	select a from t;	z	-	0	select a from t;
+select-deny	select a from t;	ab	-	0	!all select items would be removed
+select-deny	select a from t;	b	-	0	select a from t;
+where-allow	select a from t;	p = 1	-	0	select a from t where (p = 1);
+where-allow	select a from t;	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2);
+where-deny	select a from t;	p = 1	-	0	select a from t where not (p = 1);
+where-deny	select a from t;	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2);
+limit-set	select a from t;	0	-	1	select a from t limit 0;
+limit-set	select a from t;	5	-	1	select a from t limit 5;
+limit-min	select a from t;	5	-	1	select a from t limit 5;
+select-allow	select a from t;	a	-	1	select a from t;
+select-deny	select a from t;	b	-	1	select a from t;
+where-allow	select a from t;	p = 1	-	1	select a from t where (p = 1);
+where-deny	select a from t;	q = 2	-	1	select a from t where not (q = 2);
+limit-set	select a from t -- note	0	-	0	select a from t limit 0 -- note
+limit-set	select a from t -- note	1	-	0	select a from t limit 1 -- note
+limit-set	select a from t -- note	5	-	0	select a from t limit 5 -- note
+limit-set	select a from t -- note	100	-	0	select a from t limit 100 -- note
+limit-set	select a from t -- note	1000	-	0	select a from t limit 1000 -- note
+limit-offset	select a from t -- note	5	0	0	select a from t limit 0, 5 -- note
+limit-offset	select a from t -- note	10	3	0	select a from t limit 3, 10 -- note
+limit-offset	select a from t -- note	0	7	0	select a from t limit 7, 0 -- note
+limit-min	select a from t -- note	1	-	0	select a from t limit 1 -- note
+limit-min	select a from t -- note	5	-	0	select a from t limit 5 -- note
+limit-min	select a from t -- note	10	-	0	select a from t limit 10 -- note
+limit-min	select a from t -- note	1000	-	0	select a from t limit 1000 -- note
+select-allow	select a from t -- note	a	-	0	select a from t -- note
+select-allow	select a from t -- note	z	-	0	!all select items would be removed
+select-allow	select a from t -- note	ab	-	0	select a from t -- note
+select-allow	select a from t -- note	t.a	-	0	select a from t -- note
+select-allow	select a from t -- note	s	-	0	!all select items would be removed
+select-deny	select a from t -- note	a	-	0	!all select items would be removed
+select-deny	select a from t -- note	z	-	0	select a from t -- note
+select-deny	select a from t -- note	ab	-	0	!all select items would be removed
+select-deny	select a from t -- note	b	-	0	select a from t -- note
+where-allow	select a from t -- note	p = 1	-	0	select a from t where (p = 1) -- note
+where-allow	select a from t -- note	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) -- note
+where-deny	select a from t -- note	p = 1	-	0	select a from t where not (p = 1) -- note
+where-deny	select a from t -- note	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) -- note
+limit-set	select a from t -- note	0	-	1	select a from t limit 0 -- note
+limit-set	select a from t -- note	5	-	1	select a from t limit 5 -- note
+limit-min	select a from t -- note	5	-	1	select a from t limit 5 -- note
+select-allow	select a from t -- note	a	-	1	select a from t -- note
+select-deny	select a from t -- note	b	-	1	select a from t -- note
+where-allow	select a from t -- note	p = 1	-	1	select a from t where (p = 1) -- note
+where-deny	select a from t -- note	q = 2	-	1	select a from t where not (q = 2) -- note
+limit-set	select a from t /* block */	0	-	0	select a from t limit 0 /* block */
+limit-set	select a from t /* block */	1	-	0	select a from t limit 1 /* block */
+limit-set	select a from t /* block */	5	-	0	select a from t limit 5 /* block */
+limit-set	select a from t /* block */	100	-	0	select a from t limit 100 /* block */
+limit-set	select a from t /* block */	1000	-	0	select a from t limit 1000 /* block */
+limit-offset	select a from t /* block */	5	0	0	select a from t limit 0, 5 /* block */
+limit-offset	select a from t /* block */	10	3	0	select a from t limit 3, 10 /* block */
+limit-offset	select a from t /* block */	0	7	0	select a from t limit 7, 0 /* block */
+limit-min	select a from t /* block */	1	-	0	select a from t limit 1 /* block */
+limit-min	select a from t /* block */	5	-	0	select a from t limit 5 /* block */
+limit-min	select a from t /* block */	10	-	0	select a from t limit 10 /* block */
+limit-min	select a from t /* block */	1000	-	0	select a from t limit 1000 /* block */
+select-allow	select a from t /* block */	a	-	0	select a from t /* block */
+select-allow	select a from t /* block */	z	-	0	!all select items would be removed
+select-allow	select a from t /* block */	ab	-	0	select a from t /* block */
+select-allow	select a from t /* block */	t.a	-	0	select a from t /* block */
+select-allow	select a from t /* block */	s	-	0	!all select items would be removed
+select-deny	select a from t /* block */	a	-	0	!all select items would be removed
+select-deny	select a from t /* block */	z	-	0	select a from t /* block */
+select-deny	select a from t /* block */	ab	-	0	!all select items would be removed
+select-deny	select a from t /* block */	b	-	0	select a from t /* block */
+where-allow	select a from t /* block */	p = 1	-	0	select a from t where (p = 1) /* block */
+where-allow	select a from t /* block */	p = 1q = 2	-	0	select a from t where (p = 1) or (q = 2) /* block */
+where-deny	select a from t /* block */	p = 1	-	0	select a from t where not (p = 1) /* block */
+where-deny	select a from t /* block */	p = 1q = 2	-	0	select a from t where not (p = 1) and not (q = 2) /* block */
+limit-set	select a from t /* block */	0	-	1	select a from t limit 0 /* block */
+limit-set	select a from t /* block */	5	-	1	select a from t limit 5 /* block */
+limit-min	select a from t /* block */	5	-	1	select a from t limit 5 /* block */
+select-allow	select a from t /* block */	a	-	1	select a from t /* block */
+select-deny	select a from t /* block */	b	-	1	select a from t /* block */
+where-allow	select a from t /* block */	p = 1	-	1	select a from t where (p = 1) /* block */
+where-deny	select a from t /* block */	q = 2	-	1	select a from t where not (q = 2) /* block */

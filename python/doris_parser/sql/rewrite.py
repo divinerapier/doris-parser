@@ -7,13 +7,14 @@ character outside the rewritten range (case, comments, whitespace) is kept.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Callable, Optional
 
 from ..errors import DorisError
 from .entry import parse
 from .internal import _normalize_column, _tokens, _unquote
 from .nodes import SqlNode
 from .options import Options
+from .query import _SCOPE_BARRIERS
 
 
 class RewriteError(DorisError):
@@ -29,6 +30,11 @@ _FOLLOWING_CLAUSES = (
 )
 
 _WHERE_HOST_KINDS = ("querySpecification", "delete", "update")
+
+# Node kinds a "*" may sit under and still be a select-list wildcard. Every
+# other ancestor (funcExpression, functionCallExpression, arithmetic) means the
+# star is an argument, as in "count(*)" or "sum(a) * 2".
+_WILDCARD_WRAPPERS = frozenset({"valueExpression", "booleanExpression", "expression"})
 
 
 def _is_where_host(node: SqlNode) -> bool:
@@ -58,25 +64,110 @@ _CLAUSE_RANK = {
 
 @dataclass(frozen=True)
 class Edit:
-    """One replacement of ``text[start:end]`` with ``replacement``.
+    """One replacement of ``text[start:end]``.
+
+    ``replacement`` is either the new text or a callable that receives the
+    original ``text[start:end]`` with every nested edit already applied and
+    returns the new text.  The callable form is what makes wrapping edits safe:
+    an outer ``whereClause`` may contain an inner one, and the outer
+    replacement has to be built around the inner clause's *rewritten* text, not
+    its original text.
 
     ``rank`` only decides the order of two *insertions* at the same offset
-    (``start == end``); edits that replace real text never overlap by
-    construction.
+    (``start == end``); edits that replace real text are disjoint or properly
+    nested.
     """
 
     start: int
     end: int
-    replacement: str
+    replacement: "str | Callable[[str], str]"
     rank: int = 0
+
+    def render(self, original: str) -> str:
+        if callable(self.replacement):
+            return self.replacement(original)
+        return self.replacement
+
+
+def _nest(edits: list[Edit]) -> tuple[list[Edit], dict[int, list[Edit]]]:
+    """Split ``edits`` into top-level ones and a parent -> children map.
+
+    An edit is a child of the smallest edit that strictly contains it, so a
+    nested ``whereClause`` inside an outer one lands under the outer edit
+    instead of being applied at a stale offset.
+    """
+    ordered = sorted(edits, key=lambda e: (e.start, -e.end, e.rank))
+    roots: list[Edit] = []
+    children: dict[int, list[Edit]] = {}
+    stack: list[Edit] = []
+    for edit in ordered:
+        if edit.start == edit.end:
+            # An insertion never contains anything, so it is not pushed onto the
+            # stack.  It still belongs to the innermost surrounding replacement,
+            # though: a deep rewrite inserts the inner query's WHERE inside the
+            # outer WHERE's span, and applying it at top level would emit it
+            # after the outer replacement instead of inside it.
+            owner = next(
+                (
+                    outer
+                    for outer in reversed(stack)
+                    if outer.start < edit.start < outer.end
+                ),
+                None,
+            )
+            if owner is None:
+                roots.append(edit)
+            else:
+                children.setdefault(id(owner), []).append(edit)
+            continue
+        while stack and not (
+            stack[-1].start <= edit.start and edit.end <= stack[-1].end
+        ):
+            stack.pop()
+        if stack and (stack[-1].start, stack[-1].end) != (edit.start, edit.end):
+            children.setdefault(id(stack[-1]), []).append(edit)
+        elif stack:
+            # Two replacements of the same non-empty range: dedup already kept
+            # the higher-ranked one; drop this duplicate.
+            continue
+        else:
+            roots.append(edit)
+        stack.append(edit)
+    return roots, children
+
+
+def _render(text: str, edits: list[Edit], start: int, end: int, children: dict) -> str:
+    """Render ``text[start:end]`` with the given (disjoint or nested) edits."""
+    parts: list[str] = []
+    cursor = start
+    for edit in sorted(edits, key=lambda e: (e.start, e.rank)):
+        parts.append(text[cursor : edit.start])
+        inner = _render(
+            text, children.get(id(edit), []), edit.start, edit.end, children
+        )
+        parts.append(edit.render(inner))
+        cursor = edit.end
+    parts.append(text[cursor:end])
+    return "".join(parts)
 
 
 def apply_edits(text: str, edits: list[Edit]) -> str:
-    """Apply every edit against the original offsets, from the end backwards."""
-    out = text
-    for edit in sorted(edits, key=lambda e: (-e.start, -e.rank)):
-        out = out[: edit.start] + edit.replacement + out[edit.end :]
-    return out
+    """Apply every edit, honouring nesting between the edited ranges."""
+    # Two edits on the same non-empty range conflict (the later rank wins), but
+    # several insertions at one offset are independent and all of them apply,
+    # ordered by rank.
+    unique: dict[tuple[int, int], Edit] = {}
+    inserts: list[Edit] = []
+    for edit in edits:
+        if edit.start == edit.end:
+            inserts.append(edit)
+            continue
+        slot = (edit.start, edit.end)
+        previous = unique.get(slot)
+        if previous is None or previous.rank <= edit.rank:
+            unique[slot] = edit
+    roots, children = _nest(list(unique.values()) + inserts)
+    return _render(text, roots, 0, len(text), children)
 
 
 
@@ -98,12 +189,53 @@ def _tail_offset(text: str, options: Options, node: SqlNode) -> int:
     return tail
 
 
+def _query_depth(node: SqlNode) -> int:
+    """How many ``query`` nodes enclose ``node``.
+
+    The statement's own query has depth 1, a subquery 2, and so on; a DML
+    statement itself is depth 0.  This is the nesting level a rewrite means by
+    "the outermost target": a CTE or a derived table sits one level deeper and
+    must be left alone unless ``deep`` is requested.
+    """
+    return sum(1 for ancestor in node.ancestors() if ancestor.kind == "query")
+
+
+def _outermost(found: list[SqlNode]) -> list[SqlNode]:
+    """Keep only the shallowest of ``found``, by query nesting level."""
+    if not found:
+        return found
+    depths = [(_query_depth(item), item) for item in found]
+    shallowest = min(depth for depth, _ in depths)
+    return [item for depth, item in depths if depth == shallowest]
+
+
 def _outer_of(node: SqlNode, predicate, deep: bool) -> list[SqlNode]:
     found = [item for item in node.walk() if predicate(item)]
     if deep or not found:
         return found
-    outermost = [item for item in found if not any(predicate(a) for a in item.ancestors())]
-    return outermost or found
+    return _outermost(found)
+
+
+
+def _replace_with_rendered(static: str, old: str, extra: str):
+    """Rebuild a WHERE replacement around the span's already-rendered text.
+
+    ``static`` is the replacement that assumes the span still reads ``old``.
+    When a nested edit changed the span, the rendered text is used instead so
+    both conditions survive.
+    """
+
+    def render(rendered: str) -> str:
+        if rendered == old:
+            return static
+        # Split on any whitespace: a clause may put a newline after the keyword,
+        # and splitting on a literal space would swallow part of the condition.
+        parts = rendered.split(None, 1)
+        keyword = parts[0]
+        condition = parts[1].strip() if len(parts) > 1 else ""
+        return f"{keyword} ({condition or old}) and ({extra})"
+
+    return render
 
 
 def _select_list_region(clause: SqlNode) -> tuple[Optional[SqlNode], list[SqlNode]]:
@@ -114,11 +246,25 @@ def _select_list_region(clause: SqlNode) -> tuple[Optional[SqlNode], list[SqlNod
 
 
 def _star_of(named: SqlNode) -> Optional[SqlNode]:
+    """The wildcard of a select item, or ``None`` when it is not a wildcard.
+
+    ``count(*)`` also contains a ``star`` node, but it aggregates rows instead of
+    selecting every column, so only a ``*`` with nothing but expression wrappers
+    above it counts.  Anything else in the chain (a function call, an operator,
+    a parenthesized arithmetic expression) means the ``*`` is an argument.
+    """
     for child in named.nodes():
         if child.kind != "expression":
             continue
         for node in child.walk():
-            if node.alt == "star":
+            if node.alt != "star":
+                continue
+            parent = node.parent
+            while parent is not None and parent is not named:
+                if parent.kind not in _WILDCARD_WRAPPERS:
+                    break
+                parent = parent.parent
+            else:
                 return node
     return None
 
@@ -181,12 +327,19 @@ def _plan_limit(
         raise RewriteError("limit must be a non-negative integer")
     if offset is not None and (not isinstance(offset, int) or offset < 0):
         raise RewriteError("offset must be a non-negative integer")
+    if not any(n.kind == "queryOrganization" for n in root.walk()):
+        raise RewriteError("this statement does not support LIMIT")
+    # A LIMIT belongs to the statement when no scope barrier sits between it and
+    # the root: the same rule the Query view uses.  Selecting the shallowest
+    # LIMIT instead would reach into a derived table, and selecting the one
+    # under a querySpecification would miss DELETE, UPDATE and a
+    # parenthesised UNION, appending a second LIMIT to SQL that already had one.
     clauses = [n for n in root.walk() if n.kind == "limitClause"]
-    chosen: list[SqlNode] = []
-    if clauses:
-        depths = [(len(clause.ancestors()), clause) for clause in clauses]
-        min_depth = min(depth for depth, _ in depths)
-        chosen = [c for d, c in depths if deep or d == min_depth]
+    chosen = [
+        clause
+        for clause in clauses
+        if deep or not any(a.kind in _SCOPE_BARRIERS for a in clause.ancestors())
+    ]
     edits: list[Edit] = []
     for clause in chosen:
         tokens = [
@@ -227,12 +380,47 @@ def _plan_limit(
             replacement = f"{keyword} {limit}"
         edits.append(Edit(clause.start, clause.end, replacement, _CLAUSE_RANK["limitClause"]))
     if not chosen:
-        if not any(n.kind == "queryOrganization" for n in root.walk()):
-            raise RewriteError("this statement does not support LIMIT")
+        # No target has a LIMIT yet: append one at the end of the statement.
+        # A `deep` rewrite still appends a single outer LIMIT, since a limit on
+        # every nested query would change what each level returns.
         insert_at = _tail_offset(text, options, root)
-        addition = f" limit {offset}, {limit}" if offset is not None else f" limit {limit}"
-        edits.append(Edit(insert_at, insert_at, addition, _CLAUSE_RANK["limitClause"]))
+        # LIMIT goes before INTO OUTFILE, not after it: the grammar puts the
+        # outfile clause last, so appending there produces SQL that does not
+        # parse.
+        outfile = next((n for n in root.walk() if n.kind == "outFileClause"), None)
+        before_outfile = outfile is not None and outfile.start < insert_at
+        if before_outfile:
+            insert_at = outfile.start
+        addition = (
+            f"limit {offset}, {limit}" if offset is not None else f"limit {limit}"
+        )
+        lead = "" if insert_at > 0 and text[insert_at - 1] == " " else " "
+        trail = " " if before_outfile else ""
+        edits.append(
+            Edit(
+                insert_at,
+                insert_at,
+                lead + addition + trail,
+                _CLAUSE_RANK["limitClause"],
+            )
+        )
     return edits
+
+
+def _keep_apart(rendered: str, text: str, end: int) -> str:
+    """Add a trailing space when the text after ``end`` would otherwise glue on.
+
+    ``select *from t`` puts ``from`` immediately after the select list, so
+    replacing the list with ``a`` would produce ``select afrom t``.  A space is
+    only added when the next character could be part of a word.
+    """
+    if not rendered or rendered[-1].isspace():
+        return rendered
+    if end >= len(text) or text[end].isspace():
+        return rendered
+    if text[end] in "),;":
+        return rendered
+    return rendered + " "
 
 
 def _rewrite_star(
@@ -311,9 +499,7 @@ def _plan_select(
     if not clauses:
         raise RewriteError("the statement has no select list")
     if not deep:
-        depths = [(len(clause.ancestors()), clause) for clause in clauses]
-        min_depth = min(depth for depth, _ in depths)
-        clauses = [c for d, c in depths if d == min_depth]
+        clauses = _outermost(clauses)
     edits: list[Edit] = []
     for clause in clauses:
         seq, items = _select_list_region(clause)
@@ -348,7 +534,8 @@ def _plan_select(
                 rendered.append(item.text)
         if not rendered:
             raise RewriteError("all select items would be removed")
-        edits.append(Edit(seq.start, seq.end, ", ".join(rendered), _CLAUSE_RANK["selectClause"]))
+        joined = _keep_apart(", ".join(rendered), text, seq.end)
+        edits.append(Edit(seq.start, seq.end, joined, _CLAUSE_RANK["selectClause"]))
     if not edits:
         raise RewriteError("no select list to rewrite")
     return edits
@@ -406,15 +593,28 @@ def _plan_where(
             expression = next(
                 (c for c in where.nodes() if c.kind == "booleanExpression"), None
             )
-            old = expression.text if expression is not None else where.text[len(keyword) :].strip()
-            edits.append(
-                Edit(
-                    where.start,
-                    where.end,
-                    f"{keyword} ({old}) and ({extra})",
-                    _CLAUSE_RANK["whereClause"],
-                )
+            old = (
+                expression.text
+                if expression is not None
+                else where.text[len(keyword) :].strip()
             )
+            # The replacement is built from the *rendered* span so a nested
+            # WHERE (deep=True) contributes its rewritten condition instead of
+            # being overwritten by the outer clause's original text.
+            static = f"{keyword} ({old}) and ({extra})"
+            if deep:
+                edits.append(
+                    Edit(
+                        where.start,
+                        where.end,
+                        _replace_with_rendered(static, old, extra),
+                        _CLAUSE_RANK["whereClause"],
+                    )
+                )
+            else:
+                edits.append(
+                    Edit(where.start, where.end, static, _CLAUSE_RANK["whereClause"])
+                )
         else:
             insert_at = _tail_offset(text, options, host)
             before_clause = False

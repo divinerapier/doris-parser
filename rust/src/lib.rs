@@ -70,6 +70,11 @@ pub struct Options {
     /// Disable keyword case folding (English keywords become case sensitive).
     pub case_sensitive: bool,
     /// Recursion guard for nested rules.
+    ///
+    /// Exceeding the budget returns a [`ParseError`] (`expression is nested
+    /// too deeply`). The runtime never aborts the process for over-deep input:
+    /// on a typical thread stack the first attempt is capped at a stack-safe
+    /// depth, and a higher requested budget is retried on a sized worker.
     pub max_depth: usize,
     /// Optional instruction budget; `None` means unlimited.
     pub max_steps: Option<usize>,

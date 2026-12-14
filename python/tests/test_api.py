@@ -125,9 +125,22 @@ def test_category_mapping() -> None:
         "truncate table t": "TRUNCATE",
         "call p(1)": "CALL",
         "begin": "TRANSACTION",
+        # first default-channel token, not whitespace split (§3.1)
+        "values(1)": "VALUES",
+        "values (1)": "VALUES",
+        "select/**/1": "SELECT",
+        "select/*+SET_VAR(query_timeout=100)*/1": "SELECT",
+        "insert/**/into t values(1)": "INSERT",
     }
     for text, expected in samples.items():
         assert sql.parse_one(text).category == expected, text
+
+
+def test_category_drives_insert_output_tables() -> None:
+    """Misclassified INSERT must not drop the INTO target from output_tables."""
+    statement = sql.parse_one("insert/**/into t values(1)")
+    assert statement.category == "INSERT"
+    assert [(t.kind, t.name) for t in statement.output_tables] == [("table", "t")]
 
 
 def test_table_extraction() -> None:
@@ -616,6 +629,100 @@ def test_rewrite_corpus() -> None:
         pytest.fail(
             "rewrite corpus failures:\n" + "\n".join(failures[:8]), pytrace=False
         )
+
+
+def _load_tsv_required(name: str) -> list[list[str]]:
+    path = os.path.join(API_DIR, name)
+    if not os.path.exists(path):
+        pytest.fail(f"missing {path}; run tools/api_cases.py --official 60")
+    rows = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rows.append([unescape(f) for f in line.rstrip("\n").split("\t")])
+    return rows
+
+
+def test_rewrite_matrix() -> None:
+    """Every matrix combination must produce exactly the recorded output.
+
+    The matrix is statement-major, so the failure list groups by statement and
+    one broken shape is usually visible from a few neighbouring rows.
+    """
+    rows = _load_tsv_required("rewrite_matrix.tsv")
+    assert len(rows) >= 500, f"the matrix shrank to {len(rows)} rows"
+    failures = []
+    for op, text, a, b, deep, expected in rows:
+        deep_flag = deep == "1"
+        if expected.startswith("!"):
+            try:
+                _rewrite_call(op, text, a, b, deep_flag)
+            except sql.RewriteError as exc:
+                if expected[1:] not in str(exc):
+                    failures.append(f"{op} {text!r}: {exc!r} != {expected[1:]!r}")
+            else:
+                failures.append(f"{op} {text!r}: expected {expected[1:]!r}")
+            continue
+        try:
+            got = _rewrite_call(op, text, a, b, deep_flag)
+        except Exception as exc:  # noqa: BLE001 - report every failure
+            failures.append(f"{op} {text!r}: raised {type(exc).__name__}: {exc}")
+            continue
+        if got != expected:
+            failures.append(f"{op} {text!r}: {got!r} != {expected!r}")
+    if failures:
+        pytest.fail(
+            f"rewrite matrix failures ({len(failures)}/{len(rows)}):\n"
+            + "\n".join(failures[:10]),
+            pytrace=False,
+        )
+
+
+def test_rewrite_matrix_outputs_are_sql() -> None:
+    """A successful rewrite must leave SQL the parser still accepts.
+
+    This is the invariant the corpus cannot express on its own: a row records
+    whatever the implementation printed, so without this check broken output
+    could be pinned as the expected value.
+    """
+    broken = []
+    for op, text, a, b, deep, expected in _load_tsv_required("rewrite_matrix.tsv"):
+        if expected.startswith("!"):
+            continue
+        try:
+            sql.parse_one(expected)
+        except sql.ParseError as exc:
+            broken.append(f"{op} {text!r} -> {expected!r}: {exc}")
+    if broken:
+        pytest.fail(
+            "rewrites produced invalid SQL:\n" + "\n".join(broken[:8]),
+            pytrace=False,
+        )
+
+
+def test_rewrite_refusals_are_a_closed_set() -> None:
+    """Refusals come from a small closed set of messages.
+
+    A new message means a new way to refuse, which deserves its own tests; a
+    message that disappears means a guard was lost.
+    """
+    seen = {}
+    for op, text, a, b, deep, expected in _load_tsv_required("rewrite_matrix.tsv"):
+        if not expected.startswith("!"):
+            continue
+        seen.setdefault(expected[1:], []).append(f"{op} {text!r}")
+    known = {
+        "all select items would be removed",
+        "the statement has no select list",
+        "the statement has no query or DML target for WHERE",
+        "this statement does not support LIMIT",
+    }
+    assert set(seen) == known, (
+        f"unexpected refusal messages: {sorted(set(seen) - known)}; "
+        f"missing: {sorted(known - set(seen))}"
+    )
+    for message, where in seen.items():
+        assert len(where) >= 2, f"{message!r} is only exercised by {where}"
 
 
 def test_rewrite_limit_basics() -> None:

@@ -7,7 +7,7 @@ name = "doris-parser"
 version = "0.1.0"
 description = "Apache Doris SQL parser generated from the Doris Nereids ANTLR grammar"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "doris-parser contributors" }]
 keywords = ["doris", "sql", "parser", "antlr", "database"]
@@ -16,6 +16,10 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Database",
     "Topic :: Software Development :: Compilers",
 ]

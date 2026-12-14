@@ -6,8 +6,13 @@ vendored Nereids grammar (`DorisLexer.g4` / `DorisParser.g4`) by
 `python/doris_parser` and produces byte-identical canonical s-expressions.
 
 ```sh
-go get github.com/divinerapier/doris-parser/go
+# Formal release: consume the go/v0.1.0 module tag (see docs/release.md).
+go get github.com/divinerapier/doris-parser/go@v0.1.0
 ```
+
+Before cutting or pushing a `go/v*` tag, the repo-level release gate must be
+green: `make release-check` (Tier 1 + Tier 2). Details:
+[docs/release.md](../docs/release.md).
 
 ```go
 const sql = "SELECT a, count(*) FROM t WHERE b > 1 GROUP BY a"

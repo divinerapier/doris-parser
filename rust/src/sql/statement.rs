@@ -14,7 +14,7 @@ use super::expression::{compute_columns, ColumnRef};
 use super::format::format_sql;
 use super::hint::{hints, Hint};
 use super::json::Json;
-use super::node::Node;
+use super::node::{Child, Node};
 use super::query::Query;
 use super::relations::{compute_input_tables, compute_output_tables, compute_tables, TableRef};
 use super::text::unquote;
@@ -85,7 +85,7 @@ impl Statement {
     pub(crate) fn new(node: Node) -> Statement {
         let sql = node.text();
         let kind = compute_kind(&node);
-        let category = compute_category(&sql, &kind);
+        let category = compute_category(&node, &kind);
         let tables = compute_tables(&node);
         let output_tables = compute_output_tables(&node, &kind, &category);
         let input_tables = compute_input_tables(&node, &category, &tables, &output_tables);
@@ -186,35 +186,25 @@ fn compute_kind(node: &Node) -> String {
     base_alt.to_string()
 }
 
-/// The first whitespace-delimited word of the statement text, as Python's
-/// `text.split(None, 1)` yields it (leading whitespace skipped, trailing kept).
-fn first_keyword(sql: &str) -> String {
-    for chunk in split_whitespace_max_1(sql) {
-        let word = chunk.trim_matches(|ch| matches!(ch, '(' | ';' | '`' | '"' | '\''));
-        if !word.is_empty() {
-            return word.to_uppercase();
+/// The first default-channel token text inside the statement node (contract §3.1).
+/// The parse tree only retains default-channel tokens, so the first token leaf
+/// is that keyword (comments / whitespace are already absent).
+fn first_keyword(node: &Node) -> String {
+    for child in node.children() {
+        match child {
+            Child::Token(token) if token.kind != 0 => {
+                return token.text.to_uppercase();
+            }
+            Child::Node(child_node) => {
+                let keyword = first_keyword(&child_node);
+                if !keyword.is_empty() {
+                    return keyword;
+                }
+            }
+            _ => {}
         }
     }
     String::new()
-}
-
-fn split_whitespace_max_1(text: &str) -> Vec<&str> {
-    let mut out = Vec::with_capacity(2);
-    let rest = text.trim_start_matches(char::is_whitespace);
-    if rest.is_empty() {
-        return out;
-    }
-    match rest.find(char::is_whitespace) {
-        Some(index) => {
-            out.push(&rest[..index]);
-            let tail = rest[index..].trim_start_matches(char::is_whitespace);
-            if !tail.is_empty() {
-                out.push(tail);
-            }
-        }
-        None => out.push(rest),
-    }
-    out
 }
 
 /// Maps a statement kind that may start with a CTE to its category.
@@ -231,8 +221,8 @@ fn cte_category_by_kind(kind: &str) -> Option<&'static str> {
 }
 
 /// The normalised category group of one statement.
-fn compute_category(sql: &str, kind: &str) -> String {
-    let keyword = first_keyword(sql);
+fn compute_category(node: &Node, kind: &str) -> String {
+    let keyword = first_keyword(node);
     if keyword == "EXPLAIN" {
         return "EXPLAIN".to_string();
     }

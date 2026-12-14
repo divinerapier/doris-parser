@@ -10,11 +10,32 @@
 //! furthest token position reached and the token kinds expected there.
 
 use std::collections::BTreeSet;
+use std::thread;
 
 use crate::tables::{self, alt_label, has_set, set_contains, set_kinds, AltEntry};
 use crate::tables_gen::{PARSER_CHOICE_TABLES, PARSER_RULES, PARSER_RULE_KINDS, PARSER_RULE_NAMES};
 use crate::tree::{Child, Node, Token};
 use crate::{Options, ParseError};
+
+/// Recursion depths at or below this value are safe to evaluate on a typical
+/// 1–2 MiB thread stack even in debug builds (measured abort boundary ≈ 120
+/// on a 1 MiB stack). Deeper budgets retry on a sized worker stack so the
+/// public API never aborts the process.
+const STACK_SAFE_MAX_DEPTH: usize = 96;
+
+const DEPTH_EXCEEDED: &str = "expression is nested too deeply";
+
+/// Stack size for a worker that must reach `max_depth` before the guard fires.
+///
+/// Debug frames are large (~8–10 KiB each on the measured hosts); 16 KiB per
+/// depth unit leaves headroom, capped at 64 MiB.
+fn stack_size_for(max_depth: usize) -> usize {
+    const BYTES_PER_DEPTH: usize = 16 * 1024;
+    const MIN_STACK: usize = 8 * 1024 * 1024;
+    const MAX_STACK: usize = 64 * 1024 * 1024;
+    let need = max_depth.saturating_add(64).saturating_mul(BYTES_PER_DEPTH);
+    need.clamp(MIN_STACK, MAX_STACK)
+}
 
 // Parser VM opcodes (must match `tools/doris_grammar/parser_gen.py`).
 const OP_TOKEN: i32 = 1;
@@ -248,7 +269,7 @@ impl Vm {
         if self.depth > self.max_depth {
             self.rule_stack.pop();
             self.depth -= 1;
-            return Err(ParseError::new("expression is nested too deeply"));
+            return Err(ParseError::new(DEPTH_EXCEEDED));
         }
         let result = self.parse_rule_body(rule, min_prec);
         self.rule_stack.pop();
@@ -567,12 +588,46 @@ impl Vm {
 }
 
 /// Parse with an explicit entry rule name.
+///
+/// Deep recursion is bounded by [`Options::max_depth`]. On the caller's
+/// thread the effective budget is capped at [`STACK_SAFE_MAX_DEPTH`] so a
+/// pathological input returns [`ParseError`] instead of aborting with a
+/// stack overflow. When the caller asked for a higher budget and the capped
+/// attempt reports a depth error, the parse is retried on a worker thread
+/// sized for the full budget (so legitimate deep SQL still succeeds).
 pub(crate) fn parse(
     tokens: Vec<Token>,
     options: &Options,
     entry: &str,
 ) -> Result<Node, ParseError> {
+    if options.max_depth <= STACK_SAFE_MAX_DEPTH {
+        return parse_inline(tokens, options, entry);
+    }
+
+    let mut capped = options.clone();
+    capped.max_depth = STACK_SAFE_MAX_DEPTH;
+    match parse_inline(tokens.clone(), &capped, entry) {
+        Ok(node) => Ok(node),
+        Err(err) if err.message == DEPTH_EXCEEDED => parse_on_worker(tokens, options, entry),
+        Err(err) => Err(err),
+    }
+}
+
+fn parse_inline(tokens: Vec<Token>, options: &Options, entry: &str) -> Result<Node, ParseError> {
     let rule = tables::rule_index(entry)
         .ok_or_else(|| ParseError::new(format!("unknown parser rule {entry:?}")))?;
     Vm::new(tokens, options).parse_entry(rule, entry)
+}
+
+fn parse_on_worker(tokens: Vec<Token>, options: &Options, entry: &str) -> Result<Node, ParseError> {
+    let entry = entry.to_string();
+    let options = options.clone();
+    let stack = stack_size_for(options.max_depth);
+    thread::Builder::new()
+        .name("doris-parse".into())
+        .stack_size(stack)
+        .spawn(move || parse_inline(tokens, &options, &entry))
+        .expect("doris-parser: failed to spawn parse worker")
+        .join()
+        .unwrap_or_else(|_| Err(ParseError::new("parse worker panicked")))
 }

@@ -49,15 +49,21 @@ difference is purely native code generation, not parsing strategy.
 ## Install
 
 ```bash
-# Python
+# Python (local path; PyPI optional — see docs/release.md)
 pip install ./python
 
-# Go
-go get github.com/divinerapier/doris-parser/go
+# Go — formal release path: module tag go/v0.1.0
+go get github.com/divinerapier/doris-parser/go@v0.1.0
 
-# Rust
+# Rust (path dependency; crates.io optional — see docs/release.md)
 cargo add doris-parser --path ./rust
 ```
+
+Go is the first language with a documented semver publish path. Package
+versions are owned by the root [`VERSION`](VERSION) file (`make check-version`
+/ `make sync-version`). Before any `go/v*` / `python/v*` / `rust/v*` tag (or
+other language upload), run the release gate `make release-check` (version
+check + Tier 1 + Tier 2). Checklist: [docs/release.md](docs/release.md).
 
 ## Quick start
 
@@ -67,15 +73,17 @@ cargo add doris-parser --path ./rust
 import doris_parser
 
 tree = doris_parser.parse("SELECT a, count(*) FROM t WHERE b > 1 GROUP BY a")
-print(tree.rule)                       # multiStatements
+print(tree.rule)  # multiStatements
 print(tree.sexpr()[:80])
-print([n.text("SELECT a, count(*) FROM t WHERE b > 1 GROUP BY a")
-       for n in tree.find_all("querySpecification")])
+print([
+    n.text("SELECT a, count(*) FROM t WHERE b > 1 GROUP BY a")
+    for n in tree.find_all("querySpecification")
+])
 
-doris_parser.parse_statement("select 1")        # one statement
-doris_parser.parse_expression("a + 1 * f(b)")   # a bare expression
-doris_parser.parse("select 1", "query")         # any rule from DorisParser.g4
-doris_parser.tokenize("select 1 -- comment")    # lexer only
+doris_parser.parse_statement("select 1")  # one statement
+doris_parser.parse_expression("a + 1 * f(b)")  # a bare expression
+doris_parser.parse("select 1", "query")  # any rule from DorisParser.g4
+doris_parser.tokenize("select 1 -- comment")  # lexer only
 ```
 
 ### Go
@@ -137,39 +145,47 @@ its façade docstring is the API index.  Every library error derives from
 [docs/api-review.md](docs/api-review.md).
 
 ```python
-from doris_parser import sql                      # high-level
-stmt = sql.parse_one("select a.k from db.t a where a.v > 1 limit 10")
-stmt.category            # 'SELECT'
-[(t.database, t.name, t.alias) for t in stmt.tables]   # [('db', 't', 'a')]
-stmt.columns[0].name, stmt.limit                       # ('a.k', 'limit 10')
-sql.format_sql("select a,b from t where x=1")          # 'select a, b\nfrom t\nwhere x = 1'
+from doris_parser import sql  # high-level
 
-sql.split_sql("select 1; insert into t values (2);")   # ['select 1', 'insert into t values (2)']
-stmt.input_tables, stmt.output_tables                  # read vs write targets
+stmt = sql.parse_one("select a.k from db.t a where a.v > 1 limit 10")
+stmt.category  # 'SELECT'
+[(t.database, t.name, t.alias) for t in stmt.tables]  # [('db', 't', 'a')]
+stmt.columns[0].name, stmt.limit  # ('a.k', 'limit 10')
+sql.format_sql("select a,b from t where x=1")  # 'select a, b\nfrom t\nwhere x = 1'
+
+sql.split_sql(
+    "select 1; insert into t values (2);"
+)  # ['select 1', 'insert into t values (2)']
+stmt.input_tables, stmt.output_tables  # read vs write targets
 
 src = "select a, b, secret from t where region = 'x'"  # used by the calls below
 
 hinted = "select /*+ SET_VAR(query_timeout=100) */ 1"
-sql.hints(hinted)                                      # [Hint(name='SET_VAR', args='query_timeout=100', ...)]
-sql.hint_value(hinted, "query_timeout")                # '100'
-sql.set_hint_value(hinted, "query_timeout", "200")     # select /*+ SET_VAR(query_timeout=200) */ 1
-sql.remove_hint(hinted, "query_timeout")               # 'select 1'
-sql.clear_hints(hinted)                                # 'select 1'
+sql.hints(hinted)  # [Hint(name='SET_VAR', args='query_timeout=100', ...)]
+sql.hint_value(hinted, "query_timeout")  # '100'
+sql.set_hint_value(
+    hinted, "query_timeout", "200"
+)  # select /*+ SET_VAR(query_timeout=200) */ 1
+sql.remove_hint(hinted, "query_timeout")  # 'select 1'
+sql.clear_hints(hinted)  # 'select 1'
 
-stmt.query.where                                 # this statement's OWN WHERE, not a subquery's
-stmt.query.subqueries()                           # ... and the nested queries it holds
+stmt.query.where  # this statement's OWN WHERE, not a subquery's
+stmt.query.subqueries()  # ... and the nested queries it holds
 
-sql.rewrite_limit(src, 100)                       # set/replace LIMIT
-sql.rewrite_limit(src, 100, mode="min")           # keep the smaller limit
-sql.rewrite_select(src, allow=["a", "b"])         # column permissions (expands *)
-sql.rewrite_select("select * from t", deny=["secret"])   # * -> * except (secret)
-sql.rewrite_where(src, deny=["country = 'x'"])    # row permissions
+sql.rewrite_limit(src, 100)  # set/replace LIMIT
+sql.rewrite_limit(src, 100, mode="min")  # keep the smaller limit
+sql.rewrite_select(src, allow=["a", "b"])  # column permissions (expands *)
+sql.rewrite_select("select * from t", deny=["secret"])  # * -> * except (secret)
+sql.rewrite_where(src, deny=["country = 'x'"])  # row permissions
 
 # All three above parse their input; the builder parses once for all of them:
-sql.rewrite(src).select().allow("a", "b").where().deny("country = 'x'").limit(100).set().sql()
+sql.rewrite(src).select().allow("a", "b").where().deny("country = 'x'").limit(
+    100
+).set().sql()
 # -> select a, b from t where (region = 'x') and (not (country = 'x')) limit 100
 
-from doris_parser import raw                      # low-level, unchanged
+from doris_parser import raw  # low-level, unchanged
+
 raw.parse("1 + 2", "expressionWithEof")
 raw.tokenize("select 1")
 ```
@@ -281,6 +297,7 @@ make test-api                          # high-level API conformance, three langu
 make test-official                     # Tier 1 in all three languages (offline)
 DORIS_ROOT=../doris make official-baseline   # regenerate baselines (needs java)
 python3 tools/official_runner.py --source fe # cross-language report
+DORIS_ROOT=../doris make release-check # Tier 1 + Tier 2 — required before tagging
 ```
 
 ## Development

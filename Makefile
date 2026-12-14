@@ -10,7 +10,8 @@ DORIS_ROOT ?= ../doris
 PYTHON ?= python3
 
 .PHONY: generate test test-py test-go test-rust test-api test-official test-official-all \
-        official-baseline api-corpus fixtures parity examples fmt clean
+        release-check official-baseline api-corpus fixtures parity examples fmt clean \
+        check-version sync-version bump-version show-version
 
 generate:
 	$(PYTHON) tools/generate.py build
@@ -74,6 +75,28 @@ official-baseline:
 test-official-all: test-official
 	$(PYTHON) tools/official_runner.py --source fe
 	$(PYTHON) tools/official_runner.py --source regression --outdir build/official --skip-build
+
+# Single-source version: root VERSION ↔ python/pyproject.toml ↔ rust/Cargo.toml.
+# Optional TAG=python/vX.Y.Z (or go/v* / rust/v*) also validates the release tag.
+check-version:
+	$(PYTHON) tools/version.py check $(if $(TAG),--tag $(TAG),)
+
+sync-version:
+	$(PYTHON) tools/version.py sync
+
+# Usage: make bump-version PART=patch|minor|major
+bump-version:
+	@test -n "$(PART)" || { echo "usage: make bump-version PART=patch|minor|major"; exit 1; }
+	$(PYTHON) tools/version.py bump $(PART)
+
+show-version:
+	@$(PYTHON) tools/version.py show
+
+# Pre-tag / pre-publish gate: version sync + Tier 1 + Tier 2 must be green.
+# Tier 2 needs DORIS_ROOT (or an existing build/official regression baseline) and java.
+# See docs/release.md — do not cut a go/v* / python/v* / rust/v* tag until this passes.
+release-check: check-version test-official-all
+	@echo "release-check OK: version + Tier 1 + Tier 2 passed; see docs/release.md before tagging"
 
 fixtures:
 	$(PYTHON) tools/gen_fixtures.py --doris-root $(DORIS_ROOT) --sample 500

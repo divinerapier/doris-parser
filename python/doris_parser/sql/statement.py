@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..tree import Node
+from ..tree import Node, Token
 from .format import format_sql
 from .hints import Hint, hints
 from .internal import _unquote
@@ -186,11 +186,12 @@ class Statement:
         return base_alt
 
     def _first_keyword(self) -> str:
-        text = self._source[self._raw.start : self._raw.end]
-        for token in text.split(None, 1):
-            word = token.strip("(;`\"'")
-            if word:
-                return word.upper()
+        # Contract §3.1: first default-channel token inside the statement span.
+        # The parse tree only retains default-channel tokens, so the first
+        # token leaf is exactly that keyword (comments / whitespace skipped).
+        for item in self._raw.walk():
+            if isinstance(item, Token) and item.kind != 0:
+                return item.text.upper()
         return ""
 
     def _compute_category(self) -> str:

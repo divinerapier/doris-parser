@@ -55,6 +55,11 @@ CURATED = [
     "select 1",
     "values (1, 2)",
     "values (1), (2, 3)",
+    # first default-channel token (not whitespace split): glued parens / comments
+    "values(1)",
+    "select/**/1",
+    "select/*+SET_VAR(query_timeout=100)*/1",
+    "insert/**/into t values(1)",
     "select 1 from t",
     "select *",
     "select * from t",
@@ -367,7 +372,7 @@ SPLIT_CASES = [
     "select ';' as s; select 2",
     "select 'a;b' as s, 'c;d' from t; select 2",
     "select 'it''s;' as s; select 2",
-    "select \"a;b\"; select 2",
+    'select "a;b"; select 2',
     "select `a;b` from t; select 2",
     "select $$a;b$$; select 2",
     "select x'3b'; select 2",
@@ -413,7 +418,11 @@ HINT_CASES = [
     ("select /*+ SET_VAR(sql_mode='') */ 1", "sql_mode", "'STRICT'"),
     ("select /*+ leading(t1 t2) */ 1", "leading", "t3"),
     ("select /*+ leading(t1 {t2 t3}) */ 1", "leading", "t4"),
-    ("select /*+ leading(tl shuffle [skew(tl.c(\"abc\",\"def\"))] tr) */ 1", "leading", "t2"),
+    (
+        'select /*+ leading(tl shuffle [skew(tl.c("abc","def"))] tr) */ 1',
+        "leading",
+        "t2",
+    ),
     ("select /*+ USE_MV(mv1) */ 1", "USE_MV", "mv2"),
     ("select /*+ NO_USE_MV(mv1, mv2) */ 1", "NO_USE_MV", "mv3"),
     ("select /*+ SET_VAR(a=1), leading(t1) */ 1", "SET_VAR", "x=1"),
@@ -421,7 +430,11 @@ HINT_CASES = [
     ("select /*+ SET_VAR(a=1) leading(t1) */ 1", "a", "2"),
     ("select /*+ SET_VAR(a=1), SET_VAR(b=2) */ 1", "b", "3"),
     ("select /*+ SET_VAR(a=1) */ /*+ SET_VAR(b=2) */ 1", "a", "3"),
-    ("select /*+ SET_VAR(a=1), leading(t1) */ 1, /*+ leading(t2) */ 2 from t", "a", "9"),
+    (
+        "select /*+ SET_VAR(a=1), leading(t1) */ 1, /*+ leading(t2) */ 2 from t",
+        "a",
+        "9",
+    ),
     ("insert into t /*+ SET_VAR(a=1) */ select 1", "a", "2"),
     ("with c as (select /*+ SET_VAR(a=1) */ 1) select * from c", "a", "2"),
     ("select /*+ */ 1", "a", "1"),
@@ -589,10 +602,19 @@ REWRITE_CASES = [
     ("select-allow", "select t.a, u.b from t join u on t.k = u.k", "a", "-", "0"),
     ("select-allow", "select a + b as s, c from t", "a\x1fb", "-", "0"),
     ("select-allow", "select count(*), a from t", "a", "-", "0"),
+    ("select-allow", "select max(*), a from t", "a", "-", "0"),
+    ("select-allow", "select sum(a)*2, b from t", "a", "-", "0"),
+    ("select-deny", "select count(*), a from t", "b", "-", "0"),
     ("select-allow", "select 1, a from t", "a", "-", "0"),
     ("select-allow", "select * from t", "a\x1fb", "-", "0"),
     ("select-allow", "select t.* from t", "a\x1fb", "-", "0"),
-    ("select-allow", "select * from t union all select a, b from u", "a\x1fb", "-", "0"),
+    (
+        "select-allow",
+        "select * from t union all select a, b from u",
+        "a\x1fb",
+        "-",
+        "0",
+    ),
     ("select-allow", "select a from (select a, b from t) x", "a", "-", "0"),
     ("select-allow", "select a from (select a, b from t) x", "a", "-", "1"),
     ("select-deny", "select a, b, c from t", "c", "-", "0"),
@@ -609,7 +631,13 @@ REWRITE_CASES = [
     # ---- where ---------------------------------------------------------
     ("where-allow", "select * from t", "region = 'cn'", "-", "0"),
     ("where-allow", "select * from t where k = 1", "region = 'cn'", "-", "0"),
-    ("where-allow", "select * from t where k = 1", "region = 'cn'\x1fregion = 'us'", "-", "0"),
+    (
+        "where-allow",
+        "select * from t where k = 1",
+        "region = 'cn'\x1fregion = 'us'",
+        "-",
+        "0",
+    ),
     ("where-allow", "select a from t group by a", "k > 0", "-", "0"),
     ("where-allow", "select a from t order by a", "k > 0", "-", "0"),
     ("where-allow", "select a from t order by a limit 1", "k > 0", "-", "0"),
@@ -627,6 +655,127 @@ REWRITE_CASES = [
     ("where-deny", "select 1", "k = 1", "-", "0"),
     ("where-allow", "show tables", "k > 0", "-", "0"),
     ("where-deny", "select * from t", "", "-", "0"),
+]
+
+
+# A generated statement x operation matrix.  It is deliberately exhaustive over
+# a hand-picked set of shapes rather than a random sample: the shapes are chosen
+# to cover every clause position a rewrite can touch, every statement kind that
+# supports one, and every way a rewrite can refuse.  Each combination is stored
+# with its expected output, and the tests additionally require every output to
+# re-parse, so a rewrite that produces invalid SQL cannot be recorded as
+# correct.
+MATRIX_STATEMENTS = [
+    # plain projections
+    "select a from t",
+    "select 1",
+    "select a as x, b from t",
+    "select a + b as s, c from t",
+    "select case when a > 1 then 1 else 0 end as c from t",
+    "select count(*), a from t",
+    "select max(*), a from t",
+    "select sum(a)*2, b from t",
+    "select distinct a from t",
+    # wildcards
+    "select * from t",
+    "select t.* from t",
+    "select a.*, b from t",
+    "select * except (a) from t",
+    "select * replace (a + 1 as a) from t",
+    "select id, t.id, *from t",
+    # clause ladders
+    "select a from t where k = 1",
+    "select a from t group by a",
+    "select a from t having count(*) > 1",
+    "select a from t qualify row_number() over () = 1",
+    "select a from t order by a",
+    "select a from t order by a limit 3",
+    "select a from t limit 3, 4",
+    "select a from t limit 3 offset 4",
+    "select a from t where k = 1 group by a having count(*) > 1 order by a limit 3",
+    # set operations and parens
+    "select a from t union all select b from u",
+    "select a from t union all select b from u limit 9",
+    "(select 1 union all select 1) limit 1",
+    "select a from t except select b from u",
+    # sources that open a scope
+    "with c as (select 1) select * from c",
+    "with c as (select a from t where k = 1) select c.a from c",
+    "select * from (select a from t) x",
+    "select * from (select a from t where k = 2) x",
+    "select * from (select * from (select a from t limit 4) y) x",
+    "select * from (select a from t) x where x.a > 0",
+    # predicates that open a scope
+    "select a from t where a in (select a from u)",
+    "select a from t where a not in (select a from u)",
+    "select a from t where exists (select 1 from u)",
+    "select a from t where a = (select max(a) from u)",
+    # joins and several tables
+    "select a from t join u on t.k = u.k",
+    "select a from t, u",
+    # windows
+    "select rank() over (partition by a order by b) as r from t",
+    "select a from t order by row_number() over (partition by a order by b)",
+    # DML and DDL
+    "insert into t select a from u",
+    "insert into t values (1, 2)",
+    "insert overwrite table t select a from u",
+    "update t set k = 1 where v = 2",
+    "update t set k = 1 limit 3",
+    "delete from t where k = 1",
+    "delete from t order by c1 limit 10",
+    "create table x as select a from t",
+    # the outfile clause sits after every other clause, so LIMIT must precede it
+    "select * from t into outfile 'f.csv' format as csv",
+    "select * from t where k = 1 into outfile 'f.csv'",
+    "select * from t order by a into outfile 'f.csv' format as csv",
+    # shapes that support nothing
+    "show tables",
+    "explain select a from t",
+    # text trivia a rewrite must not damage
+    "select a from t;",
+    "select a from t -- note",
+    "select a from t /* block */",
+]
+
+
+def _matrix_ops():
+    """The operations applied to every matrix statement.
+
+    Four families, each meaning something different for the target cycle: set a
+    value, shrink it, filter columns, add predicates.  The `deep` variants are
+    a separate family because they reach into a subquery.
+    """
+    ops = []
+    for n in (0, 1, 5, 100, 1000):
+        ops.append((f"limit-set", str(n), "-", "0"))
+    for n, offset in ((5, 0), (10, 3), (0, 7)):
+        ops.append(("limit-offset", str(n), str(offset), "0"))
+    for n in (1, 5, 10, 1000):
+        ops.append(("limit-min", str(n), "-", "0"))
+    for allow in ("a", "z", "a\x1fb", "t.a", "s"):
+        ops.append(("select-allow", allow, "-", "0"))
+    for deny in ("a", "z", "a\x1fb", "b"):
+        ops.append(("select-deny", deny, "-", "0"))
+    ops.append(("where-allow", "p = 1", "-", "0"))
+    ops.append(("where-allow", "p = 1\x1fq = 2", "-", "0"))
+    ops.append(("where-deny", "p = 1", "-", "0"))
+    ops.append(("where-deny", "p = 1\x1fq = 2", "-", "0"))
+    for n in (0, 5):
+        ops.append(("limit-set", str(n), "-", "1"))
+    ops.append(("limit-min", "5", "-", "1"))
+    ops.append(("select-allow", "a", "-", "1"))
+    ops.append(("select-deny", "b", "-", "1"))
+    ops.append(("where-allow", "p = 1", "-", "1"))
+    ops.append(("where-deny", "q = 2", "-", "1"))
+    return ops
+
+
+#: One row per matrix combination, in statement-major order.
+MATRIX_CASES = [
+    (op, text, a, b, deep)
+    for text in MATRIX_STATEMENTS
+    for op, a, b, deep in _matrix_ops()
 ]
 
 
@@ -669,16 +818,14 @@ def build_rewrite_row(op: str, sql_text: str, a: str, b: str, deep: str) -> str:
 
 def _serialize_tables(tables) -> str:
     return "\x1f".join(
-        ":".join(
-            [
-                t.kind,
-                t.catalog or "-",
-                t.database or "-",
-                t.name or "-",
-                t.alias or "-",
-                t.text,
-            ]
-        )
+        ":".join([
+            t.kind,
+            t.catalog or "-",
+            t.database or "-",
+            t.name or "-",
+            t.alias or "-",
+            t.text,
+        ])
         for t in tables
     )
 
@@ -756,9 +903,7 @@ def build_expression_row(sql: str) -> str:
     from doris_parser import sql as api  # type: ignore
 
     expr = api.parse_expression(sql)
-    return "\t".join(
-        escape(v) for v in (sql, "\x1f".join(expr.columns), expr.sql)
-    )
+    return "\t".join(escape(v) for v in (sql, "\x1f".join(expr.columns), expr.sql))
 
 
 def build_tree_row(sql: str) -> str:
@@ -846,7 +991,9 @@ def main(argv: list[str] | None = None) -> int:
             expression_rows.append(build_expression_row(text))
         except dp.ParseError:
             expression_dropped.append(text)
-    with open(os.path.join(args.outdir, "expressions.tsv"), "w", encoding="utf-8") as fh:
+    with open(
+        os.path.join(args.outdir, "expressions.tsv"), "w", encoding="utf-8"
+    ) as fh:
         for row in expression_rows:
             fh.write(row + "\n")
     tree_rows: list[str] = []
@@ -865,15 +1012,42 @@ def main(argv: list[str] | None = None) -> int:
     with open(os.path.join(args.outdir, "rewrite.tsv"), "w", encoding="utf-8") as fh:
         for op, sql_text, a, b, deep in REWRITE_CASES:
             fh.write(build_rewrite_row(op, sql_text, a, b, deep) + "\n")
+    matrix_rows: list[str] = []
+    matrix_skipped: list[str] = []
+    for op, sql_text, a, b, deep in MATRIX_CASES:
+        try:
+            sql.parse_one(sql_text)
+        except dp.ParseError:
+            # The matrix is written by hand, so a statement the grammar rejects
+            # is a mistake in the matrix, not something to record.
+            matrix_skipped.append(sql_text)
+            continue
+        row = build_rewrite_row(op, sql_text, a, b, deep)
+        # The output of a successful rewrite has to be SQL again.  A row whose
+        # expected value does not re-parse would pin broken output as correct.
+        expected = row.split("\t")[-1]
+        if not expected.startswith("!"):
+            try:
+                sql.parse_one(unescape(expected))
+            except dp.ParseError as exc:
+                raise SystemExit(
+                    f"rewrite matrix produced invalid SQL\n"
+                    f"  op   {op}\n  in   {sql_text}\n"
+                    f"  out  {unescape(expected)}\n  err  {exc}"
+                )
+        matrix_rows.append(row)
+    with open(
+        os.path.join(args.outdir, "rewrite_matrix.tsv"), "w", encoding="utf-8"
+    ) as fh:
+        for row in matrix_rows:
+            fh.write(row + "\n")
     with open(os.path.join(args.outdir, "errors.tsv"), "w", encoding="utf-8") as fh:
         for text in ERROR_CASES:
             try:
                 sql.parse_one(text)
             except dp.ParseError as exc:
                 fh.write(
-                    "\t".join(
-                        escape(v) for v in (text, str(exc.line), str(exc.column))
-                    )
+                    "\t".join(escape(v) for v in (text, str(exc.line), str(exc.column)))
                     + "\n"
                 )
 
@@ -887,7 +1061,9 @@ def main(argv: list[str] | None = None) -> int:
         print("categories:", dict(sorted(categories.items())))
         print(f"distinct kinds: {len(kinds)}")
         if expression_dropped:
-            print(f"dropped {len(expression_dropped)} expressions: {expression_dropped}")
+            print(
+                f"dropped {len(expression_dropped)} expressions: {expression_dropped}"
+            )
         if tree_dropped:
             print(f"dropped {len(tree_dropped)} tree cases: {tree_dropped}")
         if dropped:

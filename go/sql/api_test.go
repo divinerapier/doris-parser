@@ -747,6 +747,12 @@ func TestCategoryMapping(t *testing.T) {
 		{"truncate table t", "TRUNCATE"},
 		{"call p(1)", "CALL"},
 		{"begin", "TRANSACTION"},
+		// first default-channel token, not whitespace split (§3.1)
+		{"values(1)", "VALUES"},
+		{"values (1)", "VALUES"},
+		{"select/**/1", "SELECT"},
+		{"select/*+SET_VAR(query_timeout=100)*/1", "SELECT"},
+		{"insert/**/into t values(1)", "INSERT"},
 	}
 	for _, sample := range samples {
 		statement, err := sql.ParseOne(sample.text, nil)
@@ -756,6 +762,19 @@ func TestCategoryMapping(t *testing.T) {
 		if statement.Category != sample.want {
 			t.Errorf("ParseOne(%q).Category = %q, want %q", sample.text, statement.Category, sample.want)
 		}
+	}
+}
+
+func TestCategoryDrivesInsertOutputTables(t *testing.T) {
+	statement, err := sql.ParseOne("insert/**/into t values(1)", nil)
+	if err != nil {
+		t.Fatalf("ParseOne: %v", err)
+	}
+	if statement.Category != "INSERT" {
+		t.Fatalf("Category = %q, want INSERT", statement.Category)
+	}
+	if len(statement.OutputTables) != 1 || statement.OutputTables[0].Name == nil || *statement.OutputTables[0].Name != "t" {
+		t.Fatalf("OutputTables = %+v, want table t", statement.OutputTables)
 	}
 }
 
@@ -1526,6 +1545,117 @@ func checkRewriteError(t *testing.T, name string, err error, want string) {
 	if !strings.Contains(rewriteErr.Message, want) {
 		t.Errorf("%s: message %q does not contain %q", name, rewriteErr.Message, want)
 	}
+}
+
+// readMatrixRows loads rewrite_matrix.tsv, failing the test when it is absent.
+func readMatrixRows(t *testing.T) [][]string {
+	t.Helper()
+	raw := readCorpusFile(t, "rewrite_matrix.tsv")
+	rows := make([][]string, 0, 2048)
+	for _, line := range strings.Split(raw, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		for i, field := range fields {
+			fields[i] = unescapeSQL(field)
+		}
+		rows = append(rows, fields)
+	}
+	return rows
+}
+
+// TestRewriteMatrix runs every generated statement x operation combination.
+func TestRewriteMatrix(t *testing.T) {
+	rows := readMatrixRows(t)
+	if len(rows) < 500 {
+		t.Fatalf("the matrix shrank to %d rows", len(rows))
+	}
+	failures := make([]string, 0, 10)
+	for _, fields := range rows {
+		if len(fields) != len(rewriteFieldNames) {
+			t.Fatalf("matrix row has %d fields, want %d: %q", len(fields), len(rewriteFieldNames), fields)
+		}
+		op, text, a, b, deepText, expected := fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]
+		got, err := rewriteCall(op, text, a, b, deepText == "1")
+		want, mustFail := strings.CutPrefix(expected, "!")
+		if mustFail {
+			if err == nil {
+				failures = appendFailure(failures, "%s %q: succeeded with %q, want a RewriteError containing %q", op, truncate(text), truncate(got), want)
+			} else if !strings.Contains(err.Error(), want) {
+				failures = appendFailure(failures, "%s %q: error %v does not contain %q", op, truncate(text), err, want)
+			}
+			continue
+		}
+		if err != nil {
+			failures = appendFailure(failures, "%s %q: raised %v", op, truncate(text), err)
+			continue
+		}
+		if got != expected {
+			failures = appendFailure(failures, "%s %q: %q != %q", op, truncate(text), truncate(got), truncate(expected))
+		}
+	}
+	if len(failures) > 0 {
+		t.Fatalf("rewrite matrix failures:\n%s", strings.Join(failures, "\n"))
+	}
+}
+
+// TestRewriteMatrixOutputsAreSQL requires every successful rewrite to leave SQL
+// the parser still accepts.  Without it a row could pin broken output as the
+// expected value.
+func TestRewriteMatrixOutputsAreSQL(t *testing.T) {
+	broken := make([]string, 0, 8)
+	for _, fields := range readMatrixRows(t) {
+		op, text, _, _, _, expected := fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]
+		if strings.HasPrefix(expected, "!") {
+			continue
+		}
+		if _, err := sql.ParseOne(expected, nil); err != nil {
+			broken = appendFailure(broken, "%s %q -> %q: %v", op, truncate(text), truncate(expected), err)
+		}
+	}
+	if len(broken) > 0 {
+		t.Fatalf("rewrites produced invalid SQL:\n%s", strings.Join(broken, "\n"))
+	}
+}
+
+// TestRewriteRefusalsAreAClosedSet asserts the refusal messages stay the four
+// known ones, so a new guard (or a lost one) is visible here.
+func TestRewriteRefusalsAreAClosedSet(t *testing.T) {
+	seen := map[string][]string{}
+	for _, fields := range readMatrixRows(t) {
+		op, text, _, _, _, expected := fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]
+		message, refused := strings.CutPrefix(expected, "!")
+		if !refused {
+			continue
+		}
+		seen[message] = append(seen[message], op+" "+truncate(text))
+	}
+	known := map[string]bool{
+		"all select items would be removed":                  true,
+		"the statement has no select list":                   true,
+		"the statement has no query or DML target for WHERE": true,
+		"this statement does not support LIMIT":              true,
+	}
+	for message := range seen {
+		if !known[message] {
+			t.Errorf("unexpected refusal message %q (%d rows)", message, len(seen[message]))
+		}
+	}
+	for message := range known {
+		if len(seen[message]) == 0 {
+			t.Errorf("refusal message %q is no longer exercised", message)
+		}
+	}
+}
+
+// appendFailure appends a bounded number of formatted failures.
+func appendFailure(failures []string, format string, args ...any) []string {
+	const limit = 10
+	if len(failures) >= limit {
+		return failures
+	}
+	return append(failures, fmt.Sprintf(format, args...))
 }
 
 func TestRewriteLimitBasics(t *testing.T) {

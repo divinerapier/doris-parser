@@ -350,6 +350,15 @@ sql.rewrite(text).select().allow("a", "b").where().allow("org = 9").limit(100).s
 | `format.tsv` | `sql`、`indent`、`formatted` | `format_sql` |
 | `errors.tsv` | `sql`、`line`、`column` | 拒绝时的 `ParseError` 位置 |
 | `rewrite.tsv` | `op`、`sql`、`a`、`b`、`deep`（`0/1`）、`expected` | `limit-set` / `limit-offset`（`a`=limit、`b`=offset）/ `limit-min` / `select-allow` / `select-deny` / `where-allow` / `where-deny`；`a` 为 `\x1f` 列表；`expected` 以 `!` 开头表示必须抛 `RewriteError`，其余为消息子串 |
+| `rewrite_matrix.tsv` | 同上（`op`、`sql`、`a`、`b`、`deep`、`expected`） | 语句 × 操作的**生成式**矩阵：`MATRIX_STATEMENTS` × `_matrix_ops()`（见 `tools/api_cases.py`），当前 1,856 行 |
+
+`rewrite_matrix.tsv` 与 `rewrite.tsv` 的分工：后者是**手写**的定点用例，每条都值得人读；前者是**机器生成**的笛卡尔积，用来保证「任意语句 × 任意操作」都不会产出非法 SQL。生成时若某行结果无法重新解析，`tools/api_cases.py` 直接以非零码退出（`rewrite matrix produced invalid SQL`），因此这条语料永远不会把错误输出固化成期望值。
+
+三语言各自额外断言三条不变量（`test_rewrite_matrix` / `TestRewriteMatrix` / `rewrite_matrix`）：
+
+1. 行数不得缩水（Python/Go 断言 `>= 500`），防止有人删空语料让测试通过。
+2. 「成功的」`expected` 必须能被各自的解析器重新解析（`test_rewrite_matrix_outputs_are_sql`）。
+3. 拒绝消息必须落在一个**闭集**里（`test_rewrite_refusals_are_a_closed_set`）：当前恰好四条——`this statement does not support LIMIT`、`the statement has no select list`、`the statement has no query or DML target for WHERE`、`the condition list is empty`。出现第五条即视为新语义，需要显式登记。
 
 覆盖率要求：语句语料必须覆盖 §3.1 表中的**全部** category（实现测试会断言这一点，防止后续语料编辑悄悄丢失场景）。
 

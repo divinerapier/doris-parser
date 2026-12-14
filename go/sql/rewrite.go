@@ -68,10 +68,23 @@ type rewriteEdit struct {
 	start       int
 	end         int
 	replacement string
+	// render, when set, builds the replacement from the original span with
+	// every nested edit already applied.  An outer whereClause may contain an
+	// inner one, and the outer replacement has to wrap the inner clause's
+	// rewritten text, not its original text.
+	render func(string) string
 	// rank orders two *insertions* at the same offset (start == end) by clause
-	// position; see clauseRank.  Edits that replace real text never overlap, so
-	// rank is irrelevant for them.
+	// position; see clauseRank.  Edits that replace real text are disjoint or
+	// properly nested.
 	rank int
+}
+
+// text returns the replacement for the original span.
+func (e rewriteEdit) text(original string) string {
+	if e.render != nil {
+		return e.render(original)
+	}
+	return e.replacement
 }
 
 // Clause ordering, used only to break ties when two edits insert at the same
@@ -87,37 +100,139 @@ var clauseRank = map[string]int{
 	"queryOrganization": 6,
 }
 
-// spliceEdits applies edits from the end of the text, so that the offsets of
-// the remaining (earlier) edits stay valid, and returns the rewritten text.
+// spliceEdits applies edits to the text, honouring nesting between the edited
+// ranges.
+//
+// Two edits may cover the same non-empty range (the higher rank wins) or one
+// may contain another (the inner one is rendered first and handed to the outer
+// replacement).  Several insertions at one offset are independent and all of
+// them apply, ordered by rank.
 func spliceEdits(text string, edits []rewriteEdit) string {
-	sorted := make([]rewriteEdit, len(edits))
-	copy(sorted, edits)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if sorted[i].start != sorted[j].start {
-			return sorted[i].start > sorted[j].start
+	unique := make([]rewriteEdit, 0, len(edits))
+	slots := make(map[[2]int]int, len(edits))
+	for _, edit := range edits {
+		if edit.start == edit.end {
+			unique = append(unique, edit)
+			continue
 		}
-		return sorted[i].rank > sorted[j].rank
-	})
-	runes := []rune(text)
-	for _, edit := range sorted {
-		start, end := edit.start, edit.end
-		if start < 0 {
-			start = 0
+		slot := [2]int{edit.start, edit.end}
+		at, seen := slots[slot]
+		if !seen {
+			slots[slot] = len(unique)
+			unique = append(unique, edit)
+			continue
 		}
-		if end > len(runes) {
-			end = len(runes)
+		if unique[at].rank <= edit.rank {
+			unique[at] = edit
 		}
-		if start > end {
-			start = end
-		}
-		replacement := []rune(edit.replacement)
-		next := make([]rune, 0, len(runes)-(end-start)+len(replacement))
-		next = append(next, runes[:start]...)
-		next = append(next, replacement...)
-		next = append(next, runes[end:]...)
-		runes = next
 	}
-	return string(runes)
+	roots, children := nestEdits(unique)
+	runes := []rune(text)
+	return renderEdits(text, runes, roots, children, 0, len(runes))
+}
+
+// nestEdits splits edits into top-level ones and a parent -> children map.  An
+// edit nests under the smallest edit that strictly contains it.
+func nestEdits(edits []rewriteEdit) ([]rewriteEdit, map[[2]int][]rewriteEdit) {
+	ordered := make([]rewriteEdit, len(edits))
+	copy(ordered, edits)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].start != ordered[j].start {
+			return ordered[i].start < ordered[j].start
+		}
+		if ordered[i].end != ordered[j].end {
+			return ordered[i].end > ordered[j].end
+		}
+		return ordered[i].rank < ordered[j].rank
+	})
+	roots := make([]rewriteEdit, 0, len(ordered))
+	children := make(map[[2]int][]rewriteEdit, len(ordered))
+	stack := make([]rewriteEdit, 0, 8)
+	for _, edit := range ordered {
+		if edit.start == edit.end {
+			// An insertion never contains anything, so it is not pushed onto the
+			// stack. It still belongs to the innermost surrounding replacement:
+			// a deep rewrite inserts the inner query's WHERE inside the outer
+			// WHERE's span, and applying it at top level would emit it after the
+			// outer replacement instead of inside it.
+			owner := -1
+			for i := len(stack) - 1; i >= 0; i-- {
+				if stack[i].start < edit.start && edit.start < stack[i].end {
+					owner = i
+					break
+				}
+			}
+			if owner < 0 {
+				roots = append(roots, edit)
+			} else {
+				key := [2]int{stack[owner].start, stack[owner].end}
+				children[key] = append(children[key], edit)
+			}
+			continue
+		}
+		for len(stack) > 0 {
+			top := stack[len(stack)-1]
+			if top.start <= edit.start && edit.end <= top.end {
+				break
+			}
+			stack = stack[:len(stack)-1]
+		}
+		if len(stack) > 0 {
+			top := stack[len(stack)-1]
+			if top.start == edit.start && top.end == edit.end {
+				// Duplicate range: dedup already kept the higher-ranked one.
+				continue
+			}
+			key := [2]int{top.start, top.end}
+			children[key] = append(children[key], edit)
+		} else {
+			roots = append(roots, edit)
+		}
+		stack = append(stack, edit)
+	}
+	return roots, children
+}
+
+// renderEdits renders text[start:end] with the given (disjoint or nested)
+// edits.
+func renderEdits(text string, runes []rune, edits []rewriteEdit, children map[[2]int][]rewriteEdit, start, end int) string {
+	ordered := make([]rewriteEdit, len(edits))
+	copy(ordered, edits)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].start != ordered[j].start {
+			return ordered[i].start < ordered[j].start
+		}
+		return ordered[i].rank < ordered[j].rank
+	})
+	var builder strings.Builder
+	cursor := start
+	for _, edit := range ordered {
+		cut := clamp(edit.start, start, end)
+		if cursor < cut {
+			builder.WriteString(string(runes[cursor:cut]))
+		}
+		inner := renderEdits(
+			text, runes, children[[2]int{edit.start, edit.end}], children,
+			clamp(edit.start, start, end), clamp(edit.end, start, end),
+		)
+		builder.WriteString(edit.text(inner))
+		cursor = clamp(edit.end, start, end)
+	}
+	if cursor < end {
+		builder.WriteString(string(runes[cursor:end]))
+	}
+	return builder.String()
+}
+
+// clamp bounds v into [low, high].
+func clamp(v, low, high int) int {
+	if v < low {
+		return low
+	}
+	if v > high {
+		return high
+	}
+	return v
 }
 
 // textSpan returns the source text between two code point offsets, clamped to
@@ -227,9 +342,54 @@ func singleStatement(text string, opts *Options) (*Statement, error) {
 	return statements[0], nil
 }
 
-// outerOf filters the nodes of the subtree matching predicate: with deep every
-// match is kept, otherwise only the matches that have no matching ancestor
-// (the outermost ones) are.  The result is in document order.
+// crossesScopeBarrier reports whether a scope barrier sits between node and the
+// root, meaning the node belongs to an inner query rather than the statement.
+// It is the rule the Query view uses, shared here so "the statement's own LIMIT"
+// means the same thing in both places.
+func crossesScopeBarrier(node *Node) bool {
+	for _, ancestor := range node.Ancestors() {
+		if scopeBarriers[ancestor.Kind] {
+			return true
+		}
+	}
+	return false
+}
+
+// queryDepth counts how many query nodes enclose node.  The statement's own
+// query has depth 1, a subquery 2, and so on; a DML statement itself is depth
+// 0.  This is the nesting level a rewrite means by "the outermost target": a
+// CTE or a derived table sits one level deeper and is left alone unless deep
+// is requested.
+func queryDepth(node *Node) int {
+	depth := 0
+	for _, ancestor := range node.Ancestors() {
+		if ancestor.Kind == "query" {
+			depth++
+		}
+	}
+	return depth
+}
+
+// outermost keeps only the shallowest of found, by query nesting level.
+func outermost(found []*Node) []*Node {
+	if len(found) == 0 {
+		return found
+	}
+	minDepth := -1
+	for _, item := range found {
+		if depth := queryDepth(item); minDepth < 0 || depth < minDepth {
+			minDepth = depth
+		}
+	}
+	shallow := make([]*Node, 0, len(found))
+	for _, item := range found {
+		if queryDepth(item) == minDepth {
+			shallow = append(shallow, item)
+		}
+	}
+	return shallow
+}
+
 func outerOf(node *Node, predicate func(*Node) bool, deep bool) []*Node {
 	found := make([]*Node, 0, 8)
 	for _, item := range node.Walk() {
@@ -239,6 +399,9 @@ func outerOf(node *Node, predicate func(*Node) bool, deep bool) []*Node {
 	}
 	if deep || len(found) == 0 {
 		return found
+	}
+	if shallow := outermost(found); len(shallow) > 0 {
+		return shallow
 	}
 	outermost := make([]*Node, 0, len(found))
 	for _, item := range found {
@@ -303,13 +466,37 @@ func selectListRegion(clause *Node) (*Node, []*Node) {
 
 // starOf returns the wildcard node of a select item (a node whose alternative
 // label is "star"), or nil when the item does not select a wildcard.
+// wildcardWrappers holds the node kinds a "*" may sit under and still be a
+// select-list wildcard. Any other ancestor (funcExpression,
+// functionCallExpression, arithmetic) means the star is an argument, as in
+// "count(*)" or "sum(a) * 2".
+var wildcardWrappers = map[string]bool{
+	"valueExpression":   true,
+	"booleanExpression": true,
+	"expression":        true,
+}
+
+// starOf returns the wildcard of a select item, or nil when the item is not a
+// wildcard. count(*) also contains a star node, but it aggregates rows instead
+// of selecting every column, so only a star with nothing but expression
+// wrappers above it counts.
 func starOf(named *Node) *Node {
 	for _, child := range named.Nodes() {
 		if child.Kind != "expression" {
 			continue
 		}
 		for _, node := range child.Walk() {
-			if node.Alt == "star" {
+			if node.Alt != "star" {
+				continue
+			}
+			wildcard := true
+			for parent := node.Parent; parent != nil && parent != named; parent = parent.Parent {
+				if !wildcardWrappers[parent.Kind] {
+					wildcard = false
+					break
+				}
+			}
+			if wildcard {
 				return node
 			}
 		}
@@ -398,22 +585,16 @@ func planLimit(text string, opts *Options, root *Node, limit int, offset *int, m
 	if offset != nil && *offset < 0 {
 		return nil, rewriteError("offset must be a non-negative integer")
 	}
+	// A LIMIT belongs to the statement when no scope barrier sits between it and
+	// the root: the same rule the Query view uses. Selecting the shallowest
+	// LIMIT instead would reach into a derived table, and selecting the one under
+	// a querySpecification would miss DELETE, UPDATE and a parenthesised UNION,
+	// appending a second LIMIT to SQL that already had one.
 	clauses := root.FindAll("limitClause")
 	chosen := make([]*Node, 0, len(clauses))
-	if len(clauses) > 0 {
-		depths := make([]int, 0, len(clauses))
-		minDepth := -1
-		for _, clause := range clauses {
-			depth := len(clause.Ancestors())
-			depths = append(depths, depth)
-			if minDepth < 0 || depth < minDepth {
-				minDepth = depth
-			}
-		}
-		for i, clause := range clauses {
-			if deep || depths[i] == minDepth {
-				chosen = append(chosen, clause)
-			}
+	for _, clause := range clauses {
+		if deep || !crossesScopeBarrier(clause) {
+			chosen = append(chosen, clause)
 		}
 	}
 	edits := make([]rewriteEdit, 0, len(chosen)+1)
@@ -490,14 +671,59 @@ func planLimit(text string, opts *Options, root *Node, limit int, offset *int, m
 		if len(root.FindAll("queryOrganization")) == 0 {
 			return nil, rewriteError("this statement does not support LIMIT")
 		}
+		// Append at the end of the statement.  A deep rewrite still appends a
+		// single outer LIMIT, since a limit on every nested query would change
+		// what each level returns.
 		insertAt := tailOffset(text, opts, root)
-		addition := fmt.Sprintf(" limit %d", limit)
+		// LIMIT goes before INTO OUTFILE, not after it: the grammar puts the
+		// outfile clause last, so appending there produces SQL that does not
+		// parse.
+		beforeOutfile := false
+		for _, node := range root.Walk() {
+			if node.Kind == "outFileClause" && node.Start() < insertAt {
+				insertAt = node.Start()
+				beforeOutfile = true
+				break
+			}
+		}
+		addition := fmt.Sprintf("limit %d", limit)
 		if offset != nil {
-			addition = fmt.Sprintf(" limit %d, %d", *offset, limit)
+			addition = fmt.Sprintf("limit %d, %d", *offset, limit)
+		}
+		runes := []rune(text)
+		if !(insertAt > 0 && insertAt <= len(runes) && runes[insertAt-1] == ' ') {
+			addition = " " + addition
+		}
+		if beforeOutfile {
+			addition += " "
 		}
 		edits = append(edits, rewriteEdit{start: insertAt, end: insertAt, replacement: addition, rank: clauseRank["limitClause"]})
 	}
 	return edits, nil
+}
+
+// renderCondition rebuilds a WHERE replacement around the span's
+// already-rendered text.  static assumes the span still reads old; when a
+// nested edit changed it, the rendered text is used instead so both conditions
+// survive.
+func renderCondition(static, old, extra string) func(string) string {
+	return func(rendered string) string {
+		if rendered == old {
+			return static
+		}
+		// Split on any whitespace: a clause may put a newline after the keyword,
+		// and cutting on a literal space would swallow part of the condition.
+		fields := strings.Fields(rendered)
+		keyword := ""
+		if len(fields) > 0 {
+			keyword = fields[0]
+		}
+		condition := strings.TrimSpace(strings.TrimPrefix(rendered, keyword))
+		if condition == "" {
+			condition = old
+		}
+		return keyword + " (" + condition + ") and (" + extra + ")"
+	}
 }
 
 // rewriteStar renders one wildcard select item under a column permission: with
@@ -584,6 +810,26 @@ func RewriteSelect(text string, allow, deny []string, deep bool, opts *Options) 
 	return spliceEdits(text, edits), nil
 }
 
+// keepApart adds a trailing space when the text after end would otherwise glue
+// on: "select *from t" has no space before from, so replacing the list with "a"
+// would produce "select afrom t".
+func keepApart(rendered, text string, end int) string {
+	if rendered == "" {
+		return rendered
+	}
+	if last := rendered[len(rendered)-1]; last == ' ' || last == '\t' || last == '\n' || last == '\r' {
+		return rendered
+	}
+	if end >= len(text) {
+		return rendered
+	}
+	switch text[end] {
+	case ' ', '\t', '\n', '\r', ')', ',', ';':
+		return rendered
+	}
+	return rendered + " "
+}
+
 // planSelect is the edits [RewriteSelect] would apply to an already parsed tree.
 func planSelect(text string, root *Node, allow, deny []string, deep bool) ([]rewriteEdit, error) {
 	if (allow == nil) == (deny == nil) {
@@ -604,22 +850,9 @@ func planSelect(text string, root *Node, allow, deny []string, deep bool) ([]rew
 		return nil, rewriteError("the statement has no select list")
 	}
 	if !deep {
-		depths := make([]int, 0, len(clauses))
-		minDepth := -1
-		for _, clause := range clauses {
-			depth := len(clause.Ancestors())
-			depths = append(depths, depth)
-			if minDepth < 0 || depth < minDepth {
-				minDepth = depth
-			}
+		if shallow := outermost(clauses); len(shallow) > 0 {
+			clauses = shallow
 		}
-		outermost := make([]*Node, 0, len(clauses))
-		for i, clause := range clauses {
-			if depths[i] == minDepth {
-				outermost = append(outermost, clause)
-			}
-		}
-		clauses = outermost
 	}
 	edits := make([]rewriteEdit, 0, len(clauses))
 	for _, clause := range clauses {
@@ -678,7 +911,7 @@ func planSelect(text string, root *Node, allow, deny []string, deep bool) ([]rew
 		edits = append(edits, rewriteEdit{
 			start:       seq.Start(),
 			end:         seq.End(),
-			replacement: strings.Join(rendered, ", "),
+			replacement: keepApart(strings.Join(rendered, ", "), text, seq.End()),
 			rank:        clauseRank["selectClause"],
 		})
 	}
@@ -756,12 +989,21 @@ func planWhere(text string, opts *Options, root *Node, allow, deny []string, dee
 			} else {
 				old = strings.TrimSpace(textSpan(where.Text(), len([]rune(keyword)), len([]rune(where.Text()))))
 			}
-			edits = append(edits, rewriteEdit{
-				start:       where.Start(),
-				end:         where.End(),
-				replacement: keyword + " (" + old + ") and (" + extra + ")",
-				rank:        clauseRank["whereClause"],
-			})
+			// The replacement is built from the *rendered* span so a nested
+			// WHERE (deep=true) contributes its rewritten condition instead of
+			// being overwritten by the outer clause's original text.
+			static := keyword + " (" + old + ") and (" + extra + ")"
+			edit := rewriteEdit{
+				start: where.Start(),
+				end:   where.End(),
+				rank:  clauseRank["whereClause"],
+			}
+			if deep {
+				edit.render = renderCondition(static, old, extra)
+			} else {
+				edit.replacement = static
+			}
+			edits = append(edits, edit)
 			continue
 		}
 		following := make([]int, 0, 2)

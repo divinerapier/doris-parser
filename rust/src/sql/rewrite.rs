@@ -31,6 +31,7 @@ use std::fmt;
 use crate::{ParseError, Token};
 
 use super::node::Node;
+use super::query::SCOPE_BARRIERS;
 use super::text::{chars, slice, unquote};
 use super::{lex_tokens, parse, Options, Statement};
 
@@ -110,6 +111,11 @@ pub(crate) struct Edit {
     pub(crate) start: usize,
     pub(crate) end: usize,
     pub(crate) replacement: String,
+    /// When set, the replacement is rebuilt around the span's already-rendered
+    /// text instead of using `replacement` verbatim.  An outer `whereClause`
+    /// may contain an inner one, and the outer condition has to wrap the inner
+    /// clause's rewritten text, not its original text.
+    pub(crate) wrap: Option<Box<WrapCondition>>,
     pub(crate) rank: u8,
 }
 
@@ -120,6 +126,7 @@ impl Edit {
             start,
             end,
             replacement,
+            wrap: None,
             rank: clause_rank(kind),
         }
     }
@@ -130,7 +137,43 @@ impl Edit {
             start: offset,
             end: offset,
             replacement,
+            wrap: None,
             rank: clause_rank(kind),
+        }
+    }
+
+    /// The replacement for a span that already has its nested edits applied.
+    fn text(&self, rendered: &str) -> String {
+        match &self.wrap {
+            Some(wrap) if rendered != wrap.original => wrap.rebuild(rendered),
+            _ => self.replacement.clone(),
+        }
+    }
+}
+
+/// How to rebuild a `whereClause` replacement once its span is rendered.
+#[derive(Debug, Clone)]
+pub(crate) struct WrapCondition {
+    /// The original text of the clause, used to detect a nested change.
+    original: String,
+    /// The clause keyword as written ("where", "WHERE", ...).
+    keyword: String,
+    /// The conditions being added, already joined with `and`.
+    extra: String,
+}
+
+impl WrapCondition {
+    fn rebuild(&self, rendered: &str) -> String {
+        // Split on the first run of whitespace, not on a literal space: a
+        // clause laid out as "where\n\t\tl_shipdate >= ..." must keep
+        // l_shipdate as part of the condition instead of losing it.
+        let condition = rendered
+            .split_once(char::is_whitespace)
+            .map(|(_, rest)| rest.trim())
+            .filter(|rest| !rest.is_empty());
+        match condition {
+            Some(condition) => format!("{} ({}) and ({})", self.keyword, condition, self.extra),
+            None => format!("{} and ({})", self.keyword, self.extra),
         }
     }
 }
@@ -144,15 +187,127 @@ pub(crate) fn splice(text: &str, edits: &[Edit]) -> String {
     if edits.is_empty() {
         return text.to_string();
     }
-    let mut chars = chars(text);
-    let mut ordered: Vec<&Edit> = edits.iter().collect();
-    ordered.sort_by_key(|edit| (std::cmp::Reverse(edit.start), std::cmp::Reverse(edit.rank)));
-    for edit in ordered {
-        let end = edit.end.min(chars.len());
-        let start = edit.start.min(end);
-        chars.splice(start..end, edit.replacement.chars());
+    let mut unique: Vec<Edit> = Vec::with_capacity(edits.len());
+    let mut slots: Vec<((usize, usize), usize)> = Vec::new();
+    for edit in edits {
+        if edit.start == edit.end {
+            unique.push(edit.clone());
+            continue;
+        }
+        if let Some((_, at)) = slots
+            .iter()
+            .find(|(slot, _)| *slot == (edit.start, edit.end))
+        {
+            if unique[*at].rank <= edit.rank {
+                unique[*at] = edit.clone();
+            }
+            continue;
+        }
+        slots.push(((edit.start, edit.end), unique.len()));
+        unique.push(edit.clone());
     }
-    chars.into_iter().collect()
+    let (roots, children) = nest_edits(&unique);
+    let chars = chars(text);
+    render_edits(&chars, &roots, &children, 0, chars.len())
+}
+
+/// Edits nested under the span `(start, end)` that contains them.
+type ChildEdits = Vec<((usize, usize), Vec<Edit>)>;
+
+/// Split `edits` into top-level ones and a range -> children map.  An edit
+/// nests under the smallest edit that strictly contains it.
+fn nest_edits(edits: &[Edit]) -> (Vec<Edit>, ChildEdits) {
+    let mut ordered: Vec<&Edit> = edits.iter().collect();
+    ordered.sort_by_key(|edit| (edit.start, std::cmp::Reverse(edit.end), edit.rank));
+    let mut roots: Vec<Edit> = Vec::with_capacity(ordered.len());
+    let mut children: Vec<((usize, usize), Vec<Edit>)> = Vec::new();
+    let mut stack: Vec<&Edit> = Vec::new();
+    for edit in ordered {
+        if edit.start == edit.end {
+            // An insertion never contains anything, so it is not pushed onto the
+            // stack. It still belongs to the innermost surrounding replacement:
+            // a deep rewrite inserts the inner query's WHERE inside the outer
+            // WHERE's span, and applying it at top level would emit it after the
+            // outer replacement instead of inside it.
+            match stack
+                .iter()
+                .rev()
+                .find(|outer| outer.start < edit.start && edit.start < outer.end)
+            {
+                None => roots.push(edit.clone()),
+                Some(owner) => {
+                    let key = (owner.start, owner.end);
+                    match children.iter_mut().find(|(slot, _)| *slot == key) {
+                        Some((_, list)) => list.push(edit.clone()),
+                        None => children.push((key, vec![edit.clone()])),
+                    }
+                }
+            }
+            continue;
+        }
+        while let Some(top) = stack.last() {
+            if top.start <= edit.start && edit.end <= top.end {
+                break;
+            }
+            stack.pop();
+        }
+        if let Some(top) = stack.last() {
+            if top.start == edit.start && top.end == edit.end {
+                // Duplicate range: dedup already kept the higher-ranked one.
+                continue;
+            }
+            let key = (top.start, top.end);
+            match children.iter_mut().find(|(slot, _)| *slot == key) {
+                Some((_, list)) => list.push(edit.clone()),
+                None => children.push((key, vec![edit.clone()])),
+            }
+        } else {
+            roots.push(edit.clone());
+        }
+        stack.push(edit);
+    }
+    (roots, children)
+}
+
+/// Render `chars[start..end]` with the given (disjoint or nested) edits.
+fn render_edits(
+    chars: &[char],
+    edits: &[Edit],
+    children: &[((usize, usize), Vec<Edit>)],
+    start: usize,
+    end: usize,
+) -> String {
+    let mut ordered: Vec<&Edit> = edits.iter().collect();
+    ordered.sort_by_key(|edit| (edit.start, edit.rank));
+    let mut out = String::new();
+    let mut cursor = start;
+    for edit in ordered {
+        let cut = edit.start.clamp(start, end);
+        if cursor < cut {
+            out.extend(&chars[cursor..cut]);
+        }
+        let inner = match children
+            .iter()
+            .find(|(slot, _)| *slot == (edit.start, edit.end))
+        {
+            Some((_, list)) => render_edits(
+                chars,
+                list,
+                children,
+                edit.start.clamp(start, end),
+                edit.end.clamp(start, end),
+            ),
+            None => chars[edit.start.clamp(start, end)..edit.end.clamp(start, end)]
+                .iter()
+                .collect(),
+        };
+        out.push_str(&edit.text(&inner));
+        cursor = edit.end.clamp(start, end);
+    }
+    if cursor < end {
+        out.extend(&chars[cursor..end]);
+    }
+    out
 }
 
 /// Parse exactly one statement; zero or several is a [`RewriteError`].
@@ -192,21 +347,52 @@ fn normalize_column(name: &str) -> String {
         .to_lowercase()
 }
 
+/// How many `query` nodes enclose `node`.
+///
+/// The statement's own query has depth 1, a subquery 2, and so on; a DML
+/// statement itself is depth 0.  This is the nesting level a rewrite means by
+/// "the outermost target": a CTE or a derived table sits one level deeper and
+/// is left alone unless `deep` is requested.
+fn query_depth(node: &Node) -> usize {
+    node.ancestors()
+        .iter()
+        .filter(|ancestor| ancestor.kind() == "query")
+        .count()
+}
+
+/// Whether a scope barrier sits between `node` and the root, meaning the node
+/// belongs to an inner query rather than the statement.
+///
+/// It is the rule the Query view uses, shared here so "the statement's own
+/// LIMIT" means the same thing in both places.
+fn crosses_scope_barrier(node: &Node) -> bool {
+    node.ancestors()
+        .iter()
+        .any(|ancestor| SCOPE_BARRIERS.contains(&ancestor.kind()))
+}
+
+/// Keep only the shallowest of `found`, by query nesting level.
+fn shallowest(found: Vec<Node>) -> Vec<Node> {
+    let Some(min_depth) = found.iter().map(query_depth).min() else {
+        return found;
+    };
+    found
+        .into_iter()
+        .filter(|item| query_depth(item) == min_depth)
+        .collect()
+}
+
 /// The outermost nodes matching `predicate` (all of them when `deep`).
 fn outer_of(node: &Node, predicate: fn(&Node) -> bool, deep: bool) -> Vec<Node> {
     let found: Vec<Node> = node.walk().into_iter().filter(predicate).collect();
     if deep || found.is_empty() {
         return found;
     }
-    let outermost: Vec<Node> = found
-        .iter()
-        .filter(|item| !item.ancestors().iter().any(predicate))
-        .cloned()
-        .collect();
-    if outermost.is_empty() {
+    let shallow = shallowest(found.clone());
+    if shallow.is_empty() {
         found
     } else {
-        outermost
+        shallow
     }
 }
 
@@ -318,19 +504,17 @@ pub(crate) fn plan_limit(
             "offset must be a non-negative integer".to_string(),
         ));
     }
-    let clauses: Vec<Node> = root
+    // A LIMIT belongs to the statement when no scope barrier sits between it and
+    // the root: the same rule the Query view uses. Selecting the shallowest
+    // LIMIT instead would reach into a derived table, and selecting the one under
+    // a querySpecification would miss DELETE, UPDATE and a parenthesised UNION,
+    // appending a second LIMIT to SQL that already had one.
+    let chosen: Vec<Node> = root
         .walk()
         .into_iter()
         .filter(|node| node.kind() == "limitClause")
+        .filter(|node| deep || !crosses_scope_barrier(node))
         .collect();
-    let mut chosen = Vec::new();
-    if !clauses.is_empty() {
-        let min_depth = clauses.iter().map(Node::depth).min().expect("not empty");
-        chosen = clauses
-            .into_iter()
-            .filter(|clause| deep || clause.depth() == min_depth)
-            .collect();
-    }
     let tokens = lex_tokens(text, opts);
     let mut edits: Vec<Edit> = Vec::new();
     for clause in &chosen {
@@ -412,11 +596,35 @@ pub(crate) fn plan_limit(
                 "this statement does not support LIMIT".to_string(),
             ));
         }
-        let insert_at = tail_offset(text, opts, root);
-        let addition = match offset {
-            Some(value) => format!(" limit {value}, {limit}"),
-            None => format!(" limit {limit}"),
+        // Append at the end of the statement.  A deep rewrite still appends a
+        // single outer LIMIT, since a limit on every nested query would change
+        // what each level returns.
+        let mut insert_at = tail_offset(text, opts, root);
+        // LIMIT goes before INTO OUTFILE, not after it: the grammar puts the
+        // outfile clause last, so appending there produces SQL that does not
+        // parse.
+        let mut before_outfile = false;
+        if let Some(outfile) = root
+            .walk()
+            .into_iter()
+            .find(|node| node.kind() == "outFileClause" && node.start() < insert_at)
+        {
+            insert_at = outfile.start();
+            before_outfile = true;
+        }
+        let body = match offset {
+            Some(value) => format!("limit {value}, {limit}"),
+            None => format!("limit {limit}"),
         };
+        let all = chars(text);
+        let mut addition = if insert_at > 0 && insert_at <= all.len() && all[insert_at - 1] == ' ' {
+            body
+        } else {
+            format!(" {body}")
+        };
+        if before_outfile {
+            addition.push(' ');
+        }
         edits.push(Edit::insert(insert_at, addition, "limitClause"));
     }
     Ok(edits)
@@ -445,18 +653,41 @@ fn select_list_region(clause: &Node) -> (Option<Node>, Vec<Node>) {
     }
 }
 
-/// The `star` alternative carried by one select item, if any.
+/// Node kinds a `*` may sit under and still be a select-list wildcard. Any
+/// other ancestor (`funcExpression`, `functionCallExpression`, arithmetic)
+/// means the star is an argument, as in `count(*)` or `sum(a) * 2`.
+const WILDCARD_WRAPPERS: [&str; 3] = ["valueExpression", "booleanExpression", "expression"];
+
+/// The wildcard of one select item, or `None` when the item is not a wildcard.
+///
+/// `count(*)` also contains a `star` node, but it aggregates rows instead of
+/// selecting every column, so only a star with nothing but expression wrappers
+/// above it counts.
 fn star_of(named: &Node) -> Option<Node> {
     for child in named.nodes() {
         if child.kind() != "expression" {
             continue;
         }
-        if let Some(star) = child
+        for star in child
             .walk()
             .into_iter()
-            .find(|node| node.alt() == Some("star"))
+            .filter(|node| node.alt() == Some("star"))
         {
-            return Some(star);
+            let mut parent = star.parent();
+            let mut wildcard = true;
+            while let Some(current) = parent {
+                if &current == named {
+                    break;
+                }
+                if !WILDCARD_WRAPPERS.contains(&current.kind()) {
+                    wildcard = false;
+                    break;
+                }
+                parent = current.parent();
+            }
+            if wildcard {
+                return Some(star);
+            }
         }
     }
     None
@@ -593,6 +824,26 @@ pub fn rewrite_select(
     Ok(splice(text, &edits))
 }
 
+/// Add a trailing space when the text after `end` would otherwise glue on.
+///
+/// `select *from t` has no space before `from`, so replacing the list with `a`
+/// would produce `select afrom t`.
+fn keep_apart(rendered: String, chars: &[char], end: usize) -> String {
+    let Some(last) = rendered.chars().last() else {
+        return rendered;
+    };
+    if last.is_whitespace() {
+        return rendered;
+    }
+    let Some(next) = chars.get(end).copied() else {
+        return rendered;
+    };
+    if next.is_whitespace() || matches!(next, ')' | ',' | ';') {
+        return rendered;
+    }
+    rendered + " "
+}
+
 /// The edits [`rewrite_select`] would apply to an already parsed tree.
 pub(crate) fn plan_select(
     text: &str,
@@ -633,8 +884,7 @@ pub(crate) fn plan_select(
         ));
     }
     if !deep {
-        let min_depth = clauses.iter().map(Node::depth).min().expect("not empty");
-        clauses.retain(|clause| clause.depth() == min_depth);
+        clauses = shallowest(clauses);
     }
     let chars = chars(text);
     let mut edits: Vec<Edit> = Vec::new();
@@ -690,7 +940,7 @@ pub(crate) fn plan_select(
         edits.push(Edit::replace(
             seq.start(),
             seq.end(),
-            rendered.join(", "),
+            keep_apart(rendered.join(", "), &chars, seq.end()),
             "selectClause",
         ));
     }
@@ -818,12 +1068,23 @@ pub(crate) fn plan_where(
                     .to_string(),
             };
             let replacement = format!("{keyword} ({old}) and ({extra})");
-            edits.push(Edit::replace(
+            let mut edit = Edit::replace(
                 where_node.start(),
                 where_node.end(),
                 replacement,
                 "whereClause",
-            ));
+            );
+            if deep {
+                // Rebuild around the span's already-rendered text so a nested
+                // WHERE contributes its rewritten condition instead of being
+                // overwritten by the outer clause's original text.
+                edit.wrap = Some(Box::new(WrapCondition {
+                    original: where_text.clone(),
+                    keyword: keyword.clone(),
+                    extra: extra.clone(),
+                }));
+            }
+            edits.push(edit);
         } else {
             let mut insert_at = tail_offset(text, opts, host);
             let mut before_clause = false;

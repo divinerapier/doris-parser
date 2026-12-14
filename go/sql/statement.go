@@ -182,7 +182,7 @@ func newStatement(raw *dorisparser.Node, src string) *Statement {
 		Node: wrapNode(raw, src, nil),
 	}
 	stmt.Kind = computeKind(stmt.Node)
-	stmt.Category = computeCategory(stmt.SQL, stmt.Kind)
+	stmt.Category = computeCategory(stmt.Node, stmt.Kind)
 	stmt.Tables = computeTables(stmt.Node)
 	stmt.OutputTables = computeOutputTables(stmt)
 	stmt.InputTables = computeInputTables(stmt)
@@ -302,8 +302,8 @@ var cteCategoryByKind = map[string]string{
 
 // computeCategory groups the statement by its first keyword; a leading WITH
 // defers to the statement kind.
-func computeCategory(text, kind string) string {
-	keyword := firstKeyword(text)
+func computeCategory(node *Node, kind string) string {
+	keyword := firstKeyword(node)
 	if keyword == "EXPLAIN" {
 		return "EXPLAIN"
 	}
@@ -319,12 +319,23 @@ func computeCategory(text, kind string) string {
 	return "OTHER"
 }
 
-// firstKeyword returns the uppercased first word of the statement text, with
-// any surrounding parentheses, semicolons and quotes removed.
-func firstKeyword(text string) string {
-	for _, word := range splitFirstWord(text) {
-		if word = strings.Trim(word, "(;`\"'"); word != "" {
-			return strings.ToUpper(word)
+// firstKeyword returns the uppercased text of the first default-channel token
+// inside the statement node (contract §3.1). The parse tree only retains
+// default-channel tokens, so the first token leaf is that keyword.
+func firstKeyword(node *Node) string {
+	if node == nil {
+		return ""
+	}
+	for _, child := range node.Children {
+		switch c := child.(type) {
+		case *Token:
+			if c.Kind != 0 {
+				return strings.ToUpper(c.Text)
+			}
+		case *Node:
+			if keyword := firstKeyword(c); keyword != "" {
+				return keyword
+			}
 		}
 	}
 	return ""

@@ -17,7 +17,8 @@ const SPEC_CLAUSE_KINDS: &[&str] = &["whereClause", "aggClause", "havingClause",
 const ORG_CLAUSE_KINDS: &[&str] = &["sortClause", "limitClause"];
 
 /// Nodes that open a new scope: a clause below one belongs to that inner query.
-const SCOPE_BARRIERS: &[&str] = &["relationPrimary", "cte", "insertTable", "insertValues"];
+pub(crate) const SCOPE_BARRIERS: &[&str] =
+    &["relationPrimary", "cte", "insertTable", "insertValues"];
 
 /// The only rules that may sit between a statement and its *own* query. A query
 /// whose path also crosses an expression or a clause is a subquery, so

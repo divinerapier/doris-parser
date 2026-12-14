@@ -1,6 +1,10 @@
 select 1
 values (1, 2)
 values (1), (2, 3)
+values(1)
+select/**/1
+select/*+SET_VAR(query_timeout=100)*/1
+insert/**/into t values(1)
 select 1 from t
 select *
 select * from t
@@ -234,63 +238,3 @@ SELECT 1 AS X FROM T
 SeLeCt 1 FrOm T
 select\n  a,\n  b\nfrom\n  t\nwhere\n  a = 1\nlimit 1
 SELECT 1 as a /* this is comment /* */, 1
-select case a when 1 then 2 else 3 end from test
-select * from T4 TABLET(110) where id > 8
-alter table T2 drop constraint uk
-select sum(id), sum(no) from t1 order by sum(id)
-CREATE TABLE IF NOT EXISTS foreign_null (\n    id3 int\n)\nUNIQUE KEY(id3)\nDISTRIBUTED BY HASH(id3) BUCKETS 10\nPROPERTIES ("replication_num" = "1")
-select name from agg where id = 1
-select count(distinct a) from test.distinct_agg_split_t
-select * from T1 left join T2 on T1.id = T2.id where T1.id = 0
-DROP ROLE MAPPING corp_mapping
-select agg.id from agg left semi join uni on agg.id = uni.name
-select a,b,c,sum(distinct d) from t1 group by rollup(a,b,c);
-SELECT * FROM T2 LEFT SEMI JOIN T3 ON T2.id = T3.id, T1 WHERE T1.id > T2.id
-ALTER TABLE `internal`.`db`.`test` ENABLE FEATURE "UPDATE_FLEXIBLE_COLUMNS"
-truncate table internal.testcommand.tblcommand partition (p20210901);
-INSERT INTO tbl PARTITION (p1, p2, p3) SELECT * FROM src
-SELECT COUNT(*), SUM(2) FROM test.course
-with t as (select id, s from tbl) select * from (select struct_element(s, 'city') from t union all select null) tmp
-select a, b, count(c) as cnt from eliminate_order_by_constant_t2 group by cube(a, b) order by a, b, cnt, a, b+1;
-select 1
-CREATE TABLE IF NOT EXISTS web_site (\n    web_site_sk bigint,\n    web_site_id char(16),\n    web_rec_start_date date,\n    web_rec_end_date date,\n    web_name varchar(50),\n    web_open_date_sk bigint,\n    web_close_date_sk bigint,\n    web_class varchar(50),\n    web_manager varchar(40),\n    web_mkt_id integer,\n    web_mkt_class varchar(50),\n    web_mkt_desc varchar(100),\n    web_market_manager varchar(40),\n    web_company_id integer,\n    web_company_name char(50),\n    web_street_number char(10),\n    web_street_name varchar(60),\n    web_street_type char(15),\n    web_suite_number char(10),\n    web_city varchar(60),\n    web_county varchar(30),\n    web_state char(2),\n    web_zip char(10),\n    web_country varchar(20),\n    web_gmt_offset decimal(5,2),\n    web_tax_percentage decimal(5,2)\n)\nDUPLICATE KEY(web_site_sk, web_site_id)\nDISTRIBUTED BY HASH(web_site_sk) BUCKETS 3\nPROPERTIES (\n  "replication_num" = "1"\n)
-CREATE TABLE `test_sq_dj2` (\n `c1` bigint(20) NULL,\n `c2` bigint(20) NULL,\n `c3` bigint(20) not NULL,\n `k4` bitmap BITMAP_UNION ,\n `k5` bitmap BITMAP_UNION \n) ENGINE=OLAP\nAGGREGATE KEY(`c1`, `c2`, `c3`)\nCOMMENT 'OLAP'\nDISTRIBUTED BY HASH(`c2`) BUCKETS 1\nPROPERTIES (\n"replication_allocation" = "tag.location.default: 1",\n"in_memory" = "false",\n"storage_format" = "V2",\n"disable_auto_compaction" = "false"\n);
-DELETE FROM t WHERE c1 > 0 ORDER BY c1 DESC NULLS LAST LIMIT 5, 10
-select group_concat(distinct a, '') from test.distinct_agg_split_t
-select * from T1 where id > 1 and score > 1 or id > 1 and id < 0
-select f(3)
-create table test.subquery1\n(k1 bigint, k2 bigint, dt date)\nduplicate key(k1)\ndistributed by hash(k2) buckets 1\nproperties('replication_num' = '1');
-select * from customer order by c_custkey limit 5
-select * from\n(select score from T1 order by id) as t order by score
-DELETE FROM t ORDER BY c1 ASC, c2 DESC NULLS LAST LIMIT 10
-select * from log_items_test where a <= '2023-06-15 23:59:59.999' and b <= 111.111;
-create table decompose_repeat_with_preagg.t1 (\na int, b int, c int, d int\n)\ndistributed by hash(a) buckets 1\nproperties('replication_num' = '1');
-SELECT X'AC'
-create session tables function func_a (int, ...) returns boolean properties('k'='v')
-select T1.id from T1, T2, T3, T4 where T1.id = T2.id and T2.score = T3.score and T3.id = T4.id
-Alter table foreign_null add constraint f_not_null foreign key (id3)\nreferences pri(id1)
-WITH\n  ss AS (\n   SELECT\n     i_manufact_id\n   , sum(ss_ext_sales_price) total_sales\n   FROM\n     store_sales\n   , date_dim\n   , customer_address\n   , item\n   WHERE (i_manufact_id IN (\n      SELECT i_manufact_id\n      FROM\n        item\n      WHERE (i_category IN ('Electronics'))\n   ))\n      AND (ss_item_sk = i_item_sk)\n      AND (ss_sold_date_sk = d_date_sk)\n      AND (d_year = 1998)\n      AND (d_moy = 5)\n      AND (ss_addr_sk = ca_address_sk)\n      AND (ca_gmt_offset = -5)\n   GROUP BY i_manufact_id\n)\n, cs AS (\n   SELECT\n     i_manufact_id\n   , sum(cs_ext_sales_price) total_sales\n   FROM\n     catalog_sales\n   , date_dim\n   , customer_address\n   , item\n   WHERE (i_manufact_id IN (\n      SELECT i_manufact_id\n      FROM\n        item\n      WHERE (i_category IN ('Electronics'))\n   ))\n      AND (cs_item_sk = i_item_sk)\n      AND (cs_sold_date_sk = d_date_sk)\n      AND (d_year = 1998)\n      AND (d_moy = 5)\n      AND (cs_bill_addr_sk = ca_address_sk)\n      AND (ca_gmt_offset = -5)\n   GROUP BY i_manufact_id\n)\n, ws AS (\n   SELECT\n     i_manufact_id\n   , sum(ws_ext_sales_price) total_sales\n   FROM\n     web_sales\n   , date_dim\n   , customer_address\n   , item\n   WHERE (i_manufact_id IN (\n      SELECT i_manufact_id\n      FROM\n        item\n      WHERE (i_category IN ('Electronics'))\n   ))\n      AND (ws_item_sk = i_item_sk)\n      AND (ws_sold_date_sk = d_date_sk)\n      AND (d_year = 1998)\n      AND (d_moy = 5)\n      AND (ws_bill_addr_sk = ca_address_sk)\n      AND (ca_gmt_offset = -5)\n   GROUP BY i_manufact_id\n)\nSELECT\n  i_manufact_id\n, sum(total_sales) total_sales\nFROM\n  (\n   SELECT *\n   FROM\n     ss\nUNION ALL    SELECT *\n   FROM\n     cs\nUNION ALL    SELECT *\n   FROM\n     ws\n)  tmp1\nGROUP BY i_manufact_id\nORDER BY total_sales ASC\nLIMIT 100
-SELECT * FROM test_sq_dj1 WHERE c1 != (SELECT sum(c1) FROM test_sq_dj2) OR c1 < 10;
-select * from t6 where t6.k1 in (select t7.k3 from t7 where t7.v2 = t6.k2)
-select /*+ leading(t1 {t2 t3}) */ * from t1 left join t2 on c1 = c2 join t3 on c2 = c3;
-select id from (select id from agg where id = 1) t
-select * from t1 join t2 on t1.id < t2.id union all select * from t1 join t3 on t1.id < t3.id;
-select * from student left anti join score on student.id = score.sid and score.sid > 1
-SELECT\n  c_name,\n  c_custkey,\n  o_orderkey,\n  o_orderdate,\n  o_totalprice,\n  sum(l_quantity)\nFROM\n  customer,\n  orders,\n  lineitem\nWHERE\n  o_orderkey IN (\n    SELECT l_orderkey\n    FROM\n      lineitem\n    GROUP BY\n      l_orderkey\n    HAVING\n      sum(l_quantity) > 300\n  )\n  AND c_custkey = o_custkey\n  AND o_orderkey = l_orderkey\nGROUP BY\n  c_name,\n  c_custkey,\n  o_orderkey,\n  o_orderdate,\n  o_totalprice\nORDER BY\n  o_totalprice DESC,\n  o_orderdate\nLIMIT 100
-CREATE TABLE `nation` (\n    `n_nationkey` int(11) NOT NULL,\n    `n_name`      varchar(25) NOT NULL,\n    `n_regionkey` int(11) NOT NULL,\n    `n_comment`   varchar(152) NULL\n    ) ENGINE=OLAP\n    DUPLICATE KEY(`N_NATIONKEY`)\n    COMMENT "OLAP"\n    DISTRIBUTED BY HASH(`N_NATIONKEY`) BUCKETS 1\n    PROPERTIES (\n        "replication_num" = "1"\n    );
-select id, id2 from agg where id2 = id
-SELECT CounterID, AVG(length(URL)) AS l, COUNT(*) AS c FROM hits WHERE URL <> '' GROUP BY CounterID HAVING COUNT(*) > 100000 ORDER BY l DESC LIMIT 25;
-CREATE TABLE IF NOT EXISTS T3 (\n    id bigint not null,\n    score bigint not null\n)\nDUPLICATE KEY(id)\nDISTRIBUTED BY HASH(id) BUCKETS 1\nPROPERTIES (\n  "replication_num" = "1"\n)
-select * from student left semi join score on student.id = score.sid and student.id > 1
-select if(col1 = null, 'all', 2) as col2, count(*) as cnt from (select null as col1 union all select 'a' as col1 ) t group by grouping sets ((col1),());
-select * from t6 where exists (select t7.k3 from t7 where t6.k2 = t7.v2) and not exists (select t8.k2 from t8 where t6.k2 = t8.k2)
-create table test.atbl3\n(k1 int, k2 int, k3 float)\nduplicate key(k1)\npartition by range(k3)\n(partition p1 values less than("10"))\ndistributed by hash(k2) buckets 1\nproperties('replication_num' = '1');
-select * from test_extract_single_1 t1, T2 where t1.a = 1 or t1.b = 2 and (t1.c = 3 or t1.d = 4 and T2.id = 5)
-SELECT * FROM test_sq_dj1 WHERE c2 in (select k4 from test_sq_dj2)
-select t1.l_shipdate, t1.l_orderkey, t1.l_partkey, t1.l_suppkey, 1\n    from lineitem_list_partition t1\n    right outer join lineitem_list_partition t2\n    on t1.l_shipdate = t2.l_shipdate\n    group by t1.l_shipdate, t1.l_orderkey, t1.l_partkey, t1.l_suppkey
-with c1 as (\n  select \n    l_shipdate, \n    o_orderdate, \n    count(l_shipdate) as count_s \n  from \n    lineitem \n    inner join orders on l_shipdate = o_orderdate \n  group by \n    l_shipdate, \n    o_orderdate\n), \nc2 as (\n  select \n    l_shipdate, \n    o_orderdate, \n    count_s \n  from \n    c1\n), \nc3 as (\n  select \n    l_shipdate, \n    count_s \n  from \n    c1\n) \nselect \n  c2.l_shipdate, \n  c3.count_s \nfrom \n  c2 \n  inner join c3 on c2.l_shipdate = c3.l_shipdate;
-SELECT * FROM person LATERAL VIEW EXPLODE(ARRAY(?, ?)) tableName AS c_age
-SELECT count(*), min(v1), max(v2) FROM dup_tbl
-(SELECT student_id, name FROM math_students) INTERSECT DISTINCT (SELECT student_id, name FROM physics_students)
-SELECT 1, URL, COUNT(*) AS c FROM hits GROUP BY 1, URL ORDER BY c DESC LIMIT 10;
-alter table t1 add constraint pk primary key (k1)

@@ -203,7 +203,8 @@ tree with `--json`; parse errors go to stderr with a non-zero exit status.
 cargo test
 ```
 
-`cargo test` runs five suites: the 2,007 fixtures against
-`../testdata/expected.txt`, the official Doris corpus, the high-level API
-corpora, the query view plus staged rewriter, and the README snippets. Parse
-work runs on a 64 MiB thread because the backtracking VM is recursive.
+`cargo test` runs the fixture / official / high-level API / rewriter / README
+suites, plus `depth_guard` (pathological nesting must return `ParseError` on
+the default test-thread stack — the public `parse` / `parse_with` APIs never
+abort the process). Large corpus suites still opt into a 64 MiB worker for
+throughput; that is not required for stack safety.
