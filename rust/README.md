@@ -5,19 +5,22 @@ Dependency-free Rust runtime for the shared Apache Doris SQL parse tables
 
 ## Add it
 
-Use it as a path dependency from this repository:
+From crates.io (after a `rust/v*` release; see [docs/release.md](../docs/release.md)):
+
+```console
+cargo add doris-parser
+```
+
+Or as a path dependency from this repository:
 
 ```toml
 [dependencies]
 doris-parser = { path = "rust" }
 ```
 
-or, from the repository root:
-
 ```console
 cargo add --path rust
 ```
-
 ## Usage
 
 ```rust

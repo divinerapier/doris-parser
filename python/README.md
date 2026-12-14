@@ -3,6 +3,11 @@
 Zero dependency Apache Doris SQL parser generated from the Doris Nereids
 grammar.  See the repository README for the full documentation.
 
+```bash
+pip install doris-parser          # PyPI after python/v* tag; see docs/release.md
+# pip install ./python            # from a checkout
+```
+
 ```python
 import doris_parser
 

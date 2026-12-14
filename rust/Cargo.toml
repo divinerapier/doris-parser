@@ -1,11 +1,15 @@
 [package]
 name = "doris-parser"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.70"
 description = "Dependency-free Apache Doris SQL parser (table driven runtime)"
 license = "Apache-2.0"
-publish = false
+repository = "https://github.com/divinerapier/doris-parser"
+homepage = "https://github.com/divinerapier/doris-parser"
+readme = "README.md"
+keywords = ["doris", "sql", "parser", "antlr", "database"]
+categories = ["parsing", "database-implementations"]
 
 [lib]
 name = "doris_parser"

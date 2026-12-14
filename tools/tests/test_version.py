@@ -33,13 +33,16 @@ def test_parse_release_tag() -> None:
 def test_sync_and_check_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     version_file = tmp_path / "VERSION"
     pyproject = tmp_path / "pyproject.toml"
+    py_init = tmp_path / "__init__.py"
     cargo = tmp_path / "Cargo.toml"
     version_file.write_text("1.2.3\n", encoding="utf-8")
     pyproject.write_text('[project]\nname = "x"\nversion = "0.0.0"\n', encoding="utf-8")
+    py_init.write_text('__version__ = "0.0.0"\n', encoding="utf-8")
     cargo.write_text('[package]\nname = "x"\nversion = "9.9.9"\n', encoding="utf-8")
 
     monkeypatch.setattr(version_mgr, "VERSION_FILE", version_file)
     monkeypatch.setattr(version_mgr, "PYPROJECT", pyproject)
+    monkeypatch.setattr(version_mgr, "PY_INIT", py_init)
     monkeypatch.setattr(version_mgr, "CARGO", cargo)
 
     with pytest.raises(SystemExit) as exc:
@@ -47,9 +50,10 @@ def test_sync_and_check_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert exc.value.code == 1
 
     changed = version_mgr.sync()
-    assert changed  # both package files were out of date
+    assert changed  # package files were out of date
     version_mgr.check()
     assert 'version = "1.2.3"' in pyproject.read_text(encoding="utf-8")
+    assert '__version__ = "1.2.3"' in py_init.read_text(encoding="utf-8")
     assert 'version = "1.2.3"' in cargo.read_text(encoding="utf-8")
 
     version_mgr.check(tag="python/v1.2.3")
@@ -60,18 +64,22 @@ def test_sync_and_check_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_bump_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     version_file = tmp_path / "VERSION"
     pyproject = tmp_path / "pyproject.toml"
+    py_init = tmp_path / "__init__.py"
     cargo = tmp_path / "Cargo.toml"
     version_file.write_text("0.1.0\n", encoding="utf-8")
     pyproject.write_text('version = "0.1.0"\n', encoding="utf-8")
+    py_init.write_text('__version__ = "0.1.0"\n', encoding="utf-8")
     cargo.write_text('version = "0.1.0"\n', encoding="utf-8")
 
     monkeypatch.setattr(version_mgr, "VERSION_FILE", version_file)
     monkeypatch.setattr(version_mgr, "PYPROJECT", pyproject)
+    monkeypatch.setattr(version_mgr, "PY_INIT", py_init)
     monkeypatch.setattr(version_mgr, "CARGO", cargo)
 
     assert version_mgr.bump("patch") == "0.1.1"
     assert version_file.read_text(encoding="utf-8").strip() == "0.1.1"
     assert 'version = "0.1.1"' in pyproject.read_text(encoding="utf-8")
+    assert '__version__ = "0.1.1"' in py_init.read_text(encoding="utf-8")
     assert 'version = "0.1.1"' in cargo.read_text(encoding="utf-8")
 
 
@@ -95,3 +103,18 @@ def test_cli_show(capsys: pytest.CaptureFixture[str]) -> None:
     assert version_mgr.main(["show"]) == 0
     out = capsys.readouterr().out.strip()
     assert out == version_mgr.read_version()
+
+
+def test_githooks_invoke_version_py() -> None:
+    """Shared .githooks must call tools/version.py (no undeclared globals)."""
+    hooks = ROOT / ".githooks"
+    pre_commit = hooks / "pre-commit"
+    pre_push = hooks / "pre-push"
+    assert pre_commit.is_file() and pre_push.is_file()
+    assert pre_commit.stat().st_mode & 0o111
+    assert pre_push.stat().st_mode & 0o111
+    commit_text = pre_commit.read_text(encoding="utf-8")
+    push_text = pre_push.read_text(encoding="utf-8")
+    assert "tools/version.py check" in commit_text
+    assert "tools/version.py check" in push_text
+    assert "--tag" in push_text

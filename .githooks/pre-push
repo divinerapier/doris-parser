@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# pre-push: always check VERSION ↔ py/rust package files.
+# If this push includes refs/tags/{go,python,rust}/v*, each tag suffix must
+# equal VERSION (same as: make check-version TAG=...).
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+PYTHON="${PYTHON:-python3}"
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+  echo "pre-push: $PYTHON not found; cannot run version check" >&2
+  exit 1
+fi
+
+is_zero_sha() {
+  # All-zero object name (40 or 64 hex digits depending on hash algo).
+  [[ "$1" =~ ^0+$ ]]
+}
+
+release_tag_from_ref() {
+  # Prints tag name if ref is refs/tags/{go,python,rust}/vX.Y.Z
+  local ref="$1"
+  case "$ref" in
+    refs/tags/go/v[0-9]* | refs/tags/python/v[0-9]* | refs/tags/rust/v[0-9]*)
+      local name="${ref#refs/tags/}"
+      if [[ "$name" =~ ^(go|python|rust)/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        printf '%s\n' "$name"
+      fi
+      ;;
+  esac
+}
+
+unique_tags=""
+while read -r local_ref local_sha remote_ref _remote_sha; do
+  # Skip deletions (local_sha all zeros).
+  if is_zero_sha "$local_sha"; then
+    continue
+  fi
+  tag="$(release_tag_from_ref "$remote_ref")"
+  if [[ -z "$tag" ]]; then
+    tag="$(release_tag_from_ref "$local_ref")"
+  fi
+  if [[ -z "$tag" ]]; then
+    continue
+  fi
+  # Deduplicate (portable; no associative arrays — macOS /bin/bash is 3.2).
+  case " $unique_tags " in
+    *" $tag "*) ;;
+    *) unique_tags="${unique_tags:+$unique_tags }$tag" ;;
+  esac
+done
+
+if [[ -z "$unique_tags" ]]; then
+  exec "$PYTHON" tools/version.py check
+fi
+
+rc=0
+for tag in $unique_tags; do
+  echo "pre-push: checking release tag $tag"
+  if ! "$PYTHON" tools/version.py check --tag "$tag"; then
+    rc=1
+  fi
+done
+exit "$rc"

@@ -1,9 +1,15 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+*.egg-info/
+.eggs/
+dist/
 build/
 target/
 .DS_Store
 .cache/
 .cursor/
 AGENTS.md
+# Local uv env lock (library publishes from pyproject.toml, not this lock)
+python/uv.lock
+python/.venv/

@@ -11,7 +11,7 @@ PYTHON ?= python3
 
 .PHONY: generate test test-py test-go test-rust test-api test-official test-official-all \
         release-check official-baseline api-corpus fixtures parity examples fmt clean \
-        check-version sync-version bump-version show-version
+        check-version sync-version bump-version show-version hooks-install
 
 generate:
 	$(PYTHON) tools/generate.py build
@@ -91,6 +91,13 @@ bump-version:
 
 show-version:
 	@$(PYTHON) tools/version.py show
+
+# Point this clone at the shared hooks under .githooks/ (pre-commit / pre-push
+# version checks). Local only — does not change other clones. See docs/release.md.
+hooks-install:
+	git config core.hooksPath .githooks
+	@chmod +x .githooks/pre-commit .githooks/pre-push 2>/dev/null || true
+	@echo "hooks installed: core.hooksPath=.githooks (pre-commit + pre-push version checks)"
 
 # Pre-tag / pre-publish gate: version sync + Tier 1 + Tier 2 must be green.
 # Tier 2 needs DORIS_ROOT (or an existing build/official regression baseline) and java.

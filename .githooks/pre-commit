@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# pre-commit: VERSION ↔ pyproject.toml / __version__ ↔ Cargo.toml must agree.
+# Equivalent to: make check-version / python tools/version.py check
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+PYTHON="${PYTHON:-python3}"
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+  echo "pre-commit: $PYTHON not found; cannot run version check" >&2
+  exit 1
+fi
+
+exec "$PYTHON" tools/version.py check

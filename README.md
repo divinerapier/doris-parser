@@ -49,21 +49,24 @@ difference is purely native code generation, not parsing strategy.
 ## Install
 
 ```bash
-# Python (local path; PyPI optional — see docs/release.md)
-pip install ./python
+# Python — PyPI tag python/v0.1.0 (or local path)
+pip install doris-parser
+# pip install ./python
 
-# Go — formal release path: module tag go/v0.1.0
+# Go — module tag go/v0.1.0
 go get github.com/divinerapier/doris-parser/go@v0.1.0
 
-# Rust (path dependency; crates.io optional — see docs/release.md)
-cargo add doris-parser --path ./rust
+# Rust — crates.io tag rust/v0.1.0 (or path)
+cargo add doris-parser
+# cargo add doris-parser --path ./rust
 ```
 
-Go is the first language with a documented semver publish path. Package
-versions are owned by the root [`VERSION`](VERSION) file (`make check-version`
-/ `make sync-version`). Before any `go/v*` / `python/v*` / `rust/v*` tag (or
-other language upload), run the release gate `make release-check` (version
-check + Tier 1 + Tier 2). Checklist: [docs/release.md](docs/release.md).
+Package versions are owned by the root [`VERSION`](VERSION) file
+(`make check-version` / `make sync-version`). Prefixed tags `go/v*`,
+`python/v*`, and `rust/v*` must match `VERSION`. Before tagging, run the
+local release gate `make release-check` (version check + Tier 1 + Tier 2).
+Pushing `python/v*` / `rust/v*` runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
+(OIDC Trusted Publishing). Full checklist: [docs/release.md](docs/release.md).
 
 ## Quick start
 

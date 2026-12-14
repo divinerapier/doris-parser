@@ -4,15 +4,17 @@
 Authority: repository-root ``VERSION`` (one line, semver ``X.Y.Z``).
 
 Synced consumers:
-  - ``python/pyproject.toml``  → ``version = "X.Y.Z"``
-  - ``rust/Cargo.toml``        → ``version = "X.Y.Z"``
+  - ``python/pyproject.toml``              → ``version = "X.Y.Z"``
+  - ``python/doris_parser/__init__.py``    → ``__version__ = "X.Y.Z"``
+  - ``rust/Cargo.toml``                    → ``version = "X.Y.Z"``
 
 Go has no package version field; consumers use prefixed tags ``go/vX.Y.Z``.
 Python / Rust release tags are ``python/vX.Y.Z`` and ``rust/vX.Y.Z``.
 
 Subcommands:
-  check   verify pyproject / Cargo match VERSION; optionally verify a release tag
-  sync    rewrite pyproject / Cargo from VERSION
+  check   verify pyproject / ``__version__`` / Cargo match VERSION; optionally
+          verify a release tag
+  sync    rewrite pyproject / ``__version__`` / Cargo from VERSION
   bump    bump VERSION (major|minor|patch) then sync
 """
 
@@ -28,12 +30,16 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 VERSION_FILE = ROOT / "VERSION"
 PYPROJECT = ROOT / "python" / "pyproject.toml"
+PY_INIT = ROOT / "python" / "doris_parser" / "__init__.py"
 CARGO = ROOT / "rust" / "Cargo.toml"
 
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 # First unquoted assignment under [project] / [package] — keep simple and robust.
 PY_VERSION_RE = re.compile(
     r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
+)
+PY_INIT_VERSION_RE = re.compile(
+    r'(?m)^(__version__\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
 )
 CARGO_VERSION_RE = re.compile(
     r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
@@ -88,6 +94,12 @@ def python_version() -> str:
     return _extract_toml_version(PYPROJECT, PY_VERSION_RE, "python/pyproject.toml")
 
 
+def python_init_version() -> str:
+    return _extract_toml_version(
+        PY_INIT, PY_INIT_VERSION_RE, "python/doris_parser/__init__.py"
+    )
+
+
 def rust_version() -> str:
     return _extract_toml_version(CARGO, CARGO_VERSION_RE, "rust/Cargo.toml")
 
@@ -97,6 +109,10 @@ def sync(ver: str | None = None) -> list[str]:
     changed: list[str] = []
     if _replace_toml_version(PYPROJECT, PY_VERSION_RE, ver, "python/pyproject.toml"):
         changed.append("python/pyproject.toml")
+    if _replace_toml_version(
+        PY_INIT, PY_INIT_VERSION_RE, ver, "python/doris_parser/__init__.py"
+    ):
+        changed.append("python/doris_parser/__init__.py")
     if _replace_toml_version(CARGO, CARGO_VERSION_RE, ver, "rust/Cargo.toml"):
         changed.append("rust/Cargo.toml")
     return changed
@@ -134,6 +150,13 @@ def check(tag: str | None = None) -> None:
     if py != authority:
         errors.append(
             f"python/pyproject.toml version={py!r} != VERSION {authority!r}"
+        )
+
+    py_init = python_init_version()
+    if py_init != authority:
+        errors.append(
+            f"python/doris_parser/__init__.py __version__={py_init!r} "
+            f"!= VERSION {authority!r}"
         )
 
     rs = rust_version()
@@ -175,6 +198,7 @@ def check(tag: str | None = None) -> None:
     if tag:
         print(f"  tag {tag} matches VERSION")
     print(f"  python/pyproject.toml = {py}")
+    print(f"  python/doris_parser/__init__.py = {py_init}")
     print(f"  rust/Cargo.toml       = {rs}")
     print(f"  go / python / rust tags: go/v{authority}, python/v{authority}, rust/v{authority}")
 
@@ -208,7 +232,10 @@ def main(argv: list[str] | None = None) -> int:
         "also auto-detected from GITHUB_REF* in CI",
     )
 
-    sub.add_parser("sync", help="write VERSION into pyproject.toml and Cargo.toml")
+    sub.add_parser(
+        "sync",
+        help="write VERSION into pyproject.toml, __init__.__version__, and Cargo.toml",
+    )
 
     p_bump = sub.add_parser("bump", help="bump VERSION then sync package files")
     p_bump.add_argument(
