@@ -35,15 +35,9 @@ CARGO = ROOT / "rust" / "Cargo.toml"
 
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 # First unquoted assignment under [project] / [package] — keep simple and robust.
-PY_VERSION_RE = re.compile(
-    r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
-)
-PY_INIT_VERSION_RE = re.compile(
-    r'(?m)^(__version__\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
-)
-CARGO_VERSION_RE = re.compile(
-    r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$'
-)
+PY_VERSION_RE = re.compile(r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$')
+PY_INIT_VERSION_RE = re.compile(r'(?m)^(__version__\s*=\s*")(\d+\.\d+\.\d+)("\s*)$')
+CARGO_VERSION_RE = re.compile(r'(?m)^(version\s*=\s*")(\d+\.\d+\.\d+)("\s*)$')
 TAG_RE = re.compile(r"^(go|python|rust)/v(\d+\.\d+\.\d+)$")
 
 
@@ -72,16 +66,18 @@ def _extract_toml_version(path: Path, pattern: re.Pattern[str], label: str) -> s
     text = path.read_text(encoding="utf-8")
     m = pattern.search(text)
     if not m:
-        raise SystemExit(f"no version = \"X.Y.Z\" in {path}")
+        raise SystemExit(f'no version = "X.Y.Z" in {path}')
     return m.group(2)
 
 
-def _replace_toml_version(path: Path, pattern: re.Pattern[str], ver: str, label: str) -> bool:
+def _replace_toml_version(
+    path: Path, pattern: re.Pattern[str], ver: str, label: str
+) -> bool:
     """Rewrite version field. Returns True if the file changed."""
     if not path.is_file():
         raise SystemExit(f"missing {label}: {path}")
     text = path.read_text(encoding="utf-8")
-    new_text, n = pattern.subn(rf'\g<1>{ver}\g<3>', text, count=1)
+    new_text, n = pattern.subn(rf"\g<1>{ver}\g<3>", text, count=1)
     if n != 1:
         raise SystemExit(f"could not update version in {path}")
     if new_text == text:
@@ -148,9 +144,7 @@ def check(tag: str | None = None) -> None:
 
     py = python_version()
     if py != authority:
-        errors.append(
-            f"python/pyproject.toml version={py!r} != VERSION {authority!r}"
-        )
+        errors.append(f"python/pyproject.toml version={py!r} != VERSION {authority!r}")
 
     py_init = python_init_version()
     if py_init != authority:
@@ -161,27 +155,19 @@ def check(tag: str | None = None) -> None:
 
     rs = rust_version()
     if rs != authority:
-        errors.append(
-            f"rust/Cargo.toml version={rs!r} != VERSION {authority!r}"
-        )
+        errors.append(f"rust/Cargo.toml version={rs!r} != VERSION {authority!r}")
 
     tag = tag or detect_ci_tag()
     if tag:
         lang, tag_ver = parse_release_tag(tag)
         if tag_ver != authority:
-            errors.append(
-                f"tag {tag!r} version={tag_ver!r} != VERSION {authority!r}"
-            )
+            errors.append(f"tag {tag!r} version={tag_ver!r} != VERSION {authority!r}")
         # Language-specific file must also match (already covered by authority,
         # but keep an explicit message for the tagged language).
         if lang == "python" and py != tag_ver:
-            errors.append(
-                f"tag {tag!r} does not match python/pyproject.toml={py!r}"
-            )
+            errors.append(f"tag {tag!r} does not match python/pyproject.toml={py!r}")
         if lang == "rust" and rs != tag_ver:
-            errors.append(
-                f"tag {tag!r} does not match rust/Cargo.toml={rs!r}"
-            )
+            errors.append(f"tag {tag!r} does not match rust/Cargo.toml={rs!r}")
 
     if errors:
         print("version check FAILED:", file=sys.stderr)
@@ -200,7 +186,9 @@ def check(tag: str | None = None) -> None:
     print(f"  python/pyproject.toml = {py}")
     print(f"  python/doris_parser/__init__.py = {py_init}")
     print(f"  rust/Cargo.toml       = {rs}")
-    print(f"  go / python / rust tags: go/v{authority}, python/v{authority}, rust/v{authority}")
+    print(
+        f"  go / python / rust tags: go/v{authority}, python/v{authority}, rust/v{authority}"
+    )
 
 
 def bump(part: str) -> str:

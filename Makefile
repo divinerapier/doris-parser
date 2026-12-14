@@ -76,7 +76,7 @@ test-official-all: test-official
 	$(PYTHON) tools/official_runner.py --source fe
 	$(PYTHON) tools/official_runner.py --source regression --outdir build/official --skip-build
 
-# Single-source version: root VERSION ↔ python/pyproject.toml ↔ rust/Cargo.toml.
+# Single-source version: VERSION ↔ pyproject.toml ↔ __init__.__version__ ↔ Cargo.toml.
 # Optional TAG=python/vX.Y.Z (or go/v* / rust/v*) also validates the release tag.
 check-version:
 	$(PYTHON) tools/version.py check $(if $(TAG),--tag $(TAG),)

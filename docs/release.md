@@ -32,8 +32,8 @@
 
 ```bash
 make show-version                 # 打印 VERSION
-make check-version                # 校验 pyproject / Cargo 与 VERSION 一致
-make sync-version                 # 把 VERSION 写回 pyproject.toml + Cargo.toml
+make check-version                # 校验 pyproject / __version__ / Cargo 与 VERSION 一致
+make sync-version                 # 把 VERSION 写回 pyproject.toml + __init__.py + Cargo.toml
 make bump-version PART=patch      # 0.1.0 → 0.1.1 并 sync（也支持 minor / major）
 
 # 打 tag 前额外校验 tag 后缀：
@@ -177,7 +177,7 @@ bump VERSION → commit → 本地 make release-check → 打前缀 tag → push
 具体命令：
 
 ```bash
-# 1) 升版本并写入 pyproject / Cargo
+# 1) 升版本并写入 pyproject / __init__.__version__ / Cargo
 make bump-version PART=patch   # 或 minor / major
 git add VERSION python/pyproject.toml python/doris_parser/__init__.py rust/Cargo.toml
 git commit -m "release: $(make -s show-version)"
@@ -254,7 +254,7 @@ git push origin "rust/v${VER}"
 | --- | --- |
 | `make show-version` | 打印根目录 `VERSION` |
 | `make check-version` | 校验包文件（及可选 `TAG=`）与 `VERSION` 一致 |
-| `make sync-version` | 把 `VERSION` 同步进 pyproject / Cargo |
+| `make sync-version` | 把 `VERSION` 同步进 pyproject / `__init__.__version__` / Cargo |
 | `make bump-version PART=…` | 递增 `VERSION` 并 sync |
 | `make hooks-install` | 本 clone 启用 `.githooks/`（`core.hooksPath`） |
 | `make test-official` | 仅 Tier 1（离线；亦用于 `publish.yml` gate） |

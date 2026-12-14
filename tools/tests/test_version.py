@@ -14,6 +14,14 @@ sys.path.insert(0, str(TOOLS))
 
 import version as version_mgr  # noqa: E402
 
+_CI_TAG_ENV = ("GITHUB_REF", "GITHUB_REF_TYPE", "GITHUB_REF_NAME")
+
+
+def _clear_ci_tag_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Isolate fixture-based checks from Actions tag env (python/v* | rust/v*)."""
+    for key in _CI_TAG_ENV:
+        monkeypatch.delenv(key, raising=False)
+
 
 def test_repo_files_are_in_sync() -> None:
     """Live repository must already pass check (CI gate)."""
@@ -30,7 +38,16 @@ def test_parse_release_tag() -> None:
         version_mgr.parse_release_tag("go/0.1.0")
 
 
-def test_sync_and_check_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sync_and_check_roundtrip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Simulate language-tag CI (e.g. python/v0.1.1), then clear so fixture
+    # VERSION 1.2.3 is not compared against ambient GITHUB_REF*.
+    monkeypatch.setenv("GITHUB_REF", "refs/tags/python/v0.1.1")
+    monkeypatch.setenv("GITHUB_REF_TYPE", "tag")
+    monkeypatch.setenv("GITHUB_REF_NAME", "python/v0.1.1")
+    _clear_ci_tag_env(monkeypatch)
+
     version_file = tmp_path / "VERSION"
     pyproject = tmp_path / "pyproject.toml"
     py_init = tmp_path / "__init__.py"
@@ -81,6 +98,35 @@ def test_bump_patch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert 'version = "0.1.1"' in pyproject.read_text(encoding="utf-8")
     assert '__version__ = "0.1.1"' in py_init.read_text(encoding="utf-8")
     assert 'version = "0.1.1"' in cargo.read_text(encoding="utf-8")
+
+
+def test_check_fails_when_only_init_mismatches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: pyproject/Cargo alone matching VERSION must not silence __init__."""
+    _clear_ci_tag_env(monkeypatch)
+    version_file = tmp_path / "VERSION"
+    pyproject = tmp_path / "pyproject.toml"
+    py_init = tmp_path / "__init__.py"
+    cargo = tmp_path / "Cargo.toml"
+    version_file.write_text("0.1.1\n", encoding="utf-8")
+    pyproject.write_text('version = "0.1.1"\n', encoding="utf-8")
+    py_init.write_text('__version__ = "0.1.0"\n', encoding="utf-8")
+    cargo.write_text('version = "0.1.1"\n', encoding="utf-8")
+
+    monkeypatch.setattr(version_mgr, "VERSION_FILE", version_file)
+    monkeypatch.setattr(version_mgr, "PYPROJECT", pyproject)
+    monkeypatch.setattr(version_mgr, "PY_INIT", py_init)
+    monkeypatch.setattr(version_mgr, "CARGO", cargo)
+
+    with pytest.raises(SystemExit) as exc:
+        version_mgr.check()
+    assert exc.value.code == 1
+
+    changed = version_mgr.sync()
+    assert changed == ["python/doris_parser/__init__.py"]
+    assert '__version__ = "0.1.1"' in py_init.read_text(encoding="utf-8")
+    version_mgr.check()
 
 
 def test_detect_ci_tag(monkeypatch: pytest.MonkeyPatch) -> None:
