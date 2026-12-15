@@ -34,7 +34,7 @@ from .parser import ParseError, Parser
 from .tables import Tables
 from .tree import Node, Token
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __all__ = [
     "DorisError",
     "LexError",

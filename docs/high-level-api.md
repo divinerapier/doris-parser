@@ -7,17 +7,13 @@
 | **底层（raw）** | `doris_parser`（根） | `dorisparser`（根包） | `doris_parser`（根） | lexer / parser VM / 原始语法树 `Node` / parse tables / 任意规则入口 |
 | **高级（sql）** | `doris_parser.sql` | `github.com/divinerapier/doris-parser/go/sql` | `doris_parser::sql` | 语句级语义、导航、格式化、错误上下文 |
 
-高级层**只依赖**底层公开 API；底层行为与现有测试完全不变。
-本文件是三层实现（Python 为参考实现，Go/Rust 为移植）的契约，任何行为差异都算缺陷。
+高级层**只依赖**底层公开 API；底层行为不变。本文件是三语言契约，行为差异算缺陷。
 
-Python 的高层实现是一个按职责拆分的包（`doris_parser/sql/`：`options`、`internal`、
-`nodes`、`statement`、`expression`、`entry`、`split`、`hints`、`rewrite`、`format`），
-门面 `doris_parser/sql/__init__.py` 的文档就是 API 索引。设计取舍与后续贡献规则见
-[`docs/api-review.md`](api-review.md)。
+Python 高层为按职责拆分的包（`doris_parser/sql/`）；门面 `__init__.py` 文档即 API 索引。
 
-公共约定：布尔选项用肯定极性（`case_sensitive`，默认 `false`）；所有库错误都
-继承/实现 `DorisError`；hint 的赋值用命名类型 `HintAssignment`（`key`/`value`）；
-同一能力在三语言中同名、同参数顺序、同语义。
+公共约定：布尔选项用肯定极性（`case_sensitive`，默认 `false`）；库错误均继承/实现
+`DorisError`；hint 赋值用命名类型 `HintAssignment`（`key`/`value`）；三语言同名、
+同参数顺序、同语义。
 
 ## 1. 选项
 
@@ -316,8 +312,6 @@ sql.rewrite(text).select().allow("a", "b").where().allow("org = 9").limit(100).s
 - 同一阶段重复进入（两次 `select()`）→ `RewriteError("the select list has already been configured")`，避免静默双重改写。
 - **插入次序按语法**：多个阶段都要在同一个偏移追加子句时，按 `select → where → group by → having → qualify → order by → limit` 排序，与调用顺序无关；因此 `where().allow(...).limit(100).set()` 与反过来调用得到同一段 SQL。
 - 语义等价：对同一条 SQL，构建器的结果与按顺序调用三个 `rewrite_*` **逐字节相同**（包括报错，见 `python/tests/test_query_and_rewriter.py`、`go/sql/query_test.go`、`rust/tests/query_and_rewriter.rs`）。
-- 开销（Python，同一条 SQL 106 字符）：单次 `parse` 1.20 ms，三次顺序 `rewrite_*` 3.78 ms，构建器 1.31 ms —— 约 **2.9×**，接近理论上限 3.0×。
-
 ## 7. 一致性语料
 
 `testdata/api/cases.txt`（转义 SQL，一行一条）与 `testdata/api/expected.tsv`（字段以 `\t` 分隔，列表元素以 `\x1f` 分隔，字段内文本使用与 fixtures 相同的转义）：
@@ -363,3 +357,10 @@ sql.rewrite(text).select().allow("a", "b").where().allow("org = 9").limit(100).s
 覆盖率要求：语句语料必须覆盖 §3.1 表中的**全部** category（实现测试会断言这一点，防止后续语料编辑悄悄丢失场景）。
 
 三语言测试读取同一份语料，逐字段比对；断言失败即视为不一致。
+
+## 8. 贡献约定
+
+1. 一个概念一种表达（肯定极性选项；空缺用 `None`/`nil`/`Option`，不用空串+第二函数名）。
+2. 错误分层：全部实现 `DorisError`；保留结构化字段。
+3. 新能力先归关注点模块；公开符号进门面与本文档；内部用 `_` 前缀。
+4. 三语言同构；改动后 `make test` + `make test-api` 全绿。

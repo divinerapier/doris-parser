@@ -1,39 +1,34 @@
-# Updating the grammar
+# 更新语法
 
-The parse tables are generated from `grammar/DorisLexer.g4` and
-`grammar/DorisParser.g4`, which are vendored from Apache Doris.
+解析表由 vendored 的 `grammar/DorisLexer.g4`、`grammar/DorisParser.g4` 生成。
 
-## Refresh from a newer Doris
+## 从更新的 Doris 刷新
 
 ```bash
 DORIS=~/code/github.com/apache/doris
 
 cp "$DORIS/fe/fe-core/src/main/antlr4/org/apache/doris/nereids/DorisLexer.g4" grammar/
 cp "$DORIS/fe/fe-core/src/main/antlr4/org/apache/doris/nereids/DorisParser.g4" grammar/
-git -C "$DORIS" rev-parse HEAD        # record the commit in NOTICE and tools/generate.py
+git -C "$DORIS" rev-parse HEAD        # 记入 NOTICE 与 tools/generate.py
 
-python3 tools/generate.py             # rebuild every table
-make test                             # Python + Go + Rust suites
+python3 tools/generate.py             # 或 make generate
+make test
 ```
 
-If the compiler rejects a construct, it fails loudly with a precise message
-instead of emitting a silently wrong parser.  The three places that may need a
-small extension are:
+编译器对未知构造会显式失败。可能需要小扩展的位置：
 
-| construct | where |
+| 构造 | 位置 |
 | --- | --- |
-| a new semantic predicate (`{...}?`) | `PREDICATES` in `tools/doris_grammar/parser_gen.py`, `FLAG_PREDICATES` / `ACCEPT_PREDICATES` in `lexer_gen.py`, plus a runtime implementation of the predicate in Python, Go and Rust |
-| a new lexer command (`skip`, `channel`, `type`, `more`, `mode`) | `tools/doris_grammar/lexer_gen.py`, runtimes |
-| a non-regular lexer rule | add a matcher name to `SPECIAL_RULES` and implement it in all three runtimes |
+| 新语义谓词 `{...}?` | `PREDICATES`（`parser_gen.py`）、`FLAG_PREDICATES` / `ACCEPT_PREDICATES`（`lexer_gen.py`）+ 三语言运行时 |
+| 新 lexer command | `lexer_gen.py` + 运行时 |
+| 非正则 lexer 规则 | `SPECIAL_RULES` + 三语言 matcher |
 
-## How to verify a change
+## 验证
 
-1. `python3 tools/generate.py` — compilation report (tokens, rules, DFA states).
-2. `make test-py` — 721 unit/behaviour tests plus the shared fixture corpus.
-3. `make test` — the Go and Rust suites run the same 2007 fixtures and must
-   produce byte-identical s-expressions.
-4. `make parity DORIS_ROOT=$DORIS` — acceptance matrix against the ANTLR
-   reference parser over real Doris SQL (needs java).
+```bash
+python3 tools/generate.py
+make test
+make parity DORIS_ROOT=$DORIS          # 需 java；与 ANTLR oracle 对拍
+```
 
-A grammar change is only safe when `docs/coverage.md` still reports zero
-disagreements with the reference parser.
+语法变更安全的标志：`docs/coverage.md` 与参考 parser **零分歧**（可用 `tools/coverage.py` 重生成）。
